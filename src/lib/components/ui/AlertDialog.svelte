@@ -1,9 +1,10 @@
-<script>
-  import { setContext } from "svelte";
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { setAlertDialog } from "./context.ts";
 
-  let { children } = $props();
+  let { children }: { children?: Snippet } = $props();
 
-  let dialogElement = $state(null);
+  let dialogElement = $state<HTMLDialogElement | null>(null);
 
   export function open() {
     dialogElement?.showModal();
@@ -13,7 +14,7 @@
     dialogElement?.close();
   }
 
-  setContext("AlertDialog", {
+  setAlertDialog({
     get dialogElement() {
       return dialogElement;
     },

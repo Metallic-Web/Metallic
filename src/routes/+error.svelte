@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import Head from "#lib/components/Head.svelte";
   import { page } from "$app/state";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";

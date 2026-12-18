@@ -1,4 +1,9 @@
-export default [
+export interface Mask {
+  title: string;
+  icon: string;
+}
+
+const masks: Mask[] = [
   {
     title: "Google",
     icon: "https://www.google.com/favicon.ico",
@@ -20,3 +25,5 @@ export default [
     icon: "https://www.khanacademy.org/favicon.ico",
   },
 ];
+
+export default masks;

@@ -1,18 +1,20 @@
-<script>
+<script lang="ts">
   import AlertDialog from "#lib/components/ui/AlertDialog.svelte";
   import AlertDialogContent from "#lib/components/ui/AlertDialogContent.svelte";
-  import { storage } from "#lib/storage.svelte.js";
-  import { fetchIcon, isUrl, normalizeUrl } from "#lib/utils.js";
+  import { storage } from "#lib/storage.svelte.ts";
+  import { fetchIcon, isUrl, normalizeUrl } from "#lib/utils.ts";
+  import type { App, ChemicalApi } from "#lib/types.ts";
   import Globe from "@lucide/svelte/icons/globe";
 
-  let { chemical, ready } = $props();
+  let { chemical, ready }: { chemical?: ChemicalApi; ready: boolean } =
+    $props();
 
-  let dialog = $state();
-  let editingApp = $state(null);
+  let dialog = $state<ReturnType<typeof AlertDialog>>();
+  let editingApp = $state<App | null>(null);
   let name = $state("");
   let url = $state("");
   let icon = $state("");
-  let timer;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const canSave = $derived(!!name.trim() && !!url.trim());
 
@@ -27,7 +29,7 @@
     dialog?.open();
   }
 
-  export function openEdit(app) {
+  export function openEdit(app: App) {
     clearTimeout(timer);
     editingApp = app;
     name = app.name;
@@ -36,7 +38,7 @@
     dialog?.open();
   }
 
-  function handleUrlInput(value) {
+  function handleUrlInput(value: string) {
     url = value;
     clearTimeout(timer);
 
@@ -52,13 +54,13 @@
     }, 250);
   }
 
-  async function backfillIcon(id, appUrl) {
+  async function backfillIcon(id: string, appUrl: string) {
     if (!ready) return;
     const fetched = await fetchIcon(chemical, appUrl);
     if (fetched) storage.editApp(id, { icon: fetched });
   }
 
-  function save(e) {
+  function save(e?: SubmitEvent) {
     e?.preventDefault();
     if (!canSave) return;
 

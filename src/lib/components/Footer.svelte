@@ -1,7 +1,7 @@
-<script>
+<script lang="ts">
   import SiDiscord from "@icons-pack/svelte-simple-icons/icons/SiDiscord";
   import SiGithub from "@icons-pack/svelte-simple-icons/icons/SiGithub";
-  import { links } from "#lib/links.js";
+  import { links } from "#lib/links.ts";
 
   const year = new Date().getFullYear();
 </script>
@@ -33,14 +33,14 @@
         href={links.github}
         aria-label="GitHub"
       >
-        <SiGithub title="GitHub" size="16" />
+        <SiGithub title="GitHub" size={16} />
       </a>
       <a
         class="text-muted transition-colors hover:text-foreground"
         href={links.discord}
         aria-label="Discord"
       >
-        <SiDiscord title="Discord" size="16" />
+        <SiDiscord title="Discord" size={16} />
       </a>
     </div>
   </div>

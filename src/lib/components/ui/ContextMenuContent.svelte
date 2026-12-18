@@ -1,14 +1,15 @@
-<script>
-  import { getContext, tick } from "svelte";
+<script lang="ts">
+  import { tick, type Snippet } from "svelte";
+  import { getContextMenu } from "./context.ts";
 
-  let { children } = $props();
-  const ctx = getContext("ContextMenu");
-  let menuEl = $state(null);
+  let { children }: { children?: Snippet } = $props();
+  const ctx = getContextMenu();
+  let menuEl = $state<HTMLDivElement | null>(null);
 
-  function preventScroll(e) {
+  function preventScroll(e: Event) {
     e.preventDefault();
   }
-  function preventKeyScroll(e) {
+  function preventKeyScroll(e: KeyboardEvent) {
     const scrollKeys = [" ", "PageUp", "PageDown", "Home", "End"];
     if (scrollKeys.includes(e.key)) {
       e.preventDefault();
@@ -49,12 +50,13 @@
     return () => unlockScroll();
   });
 
-  function handleOutsideInteraction(e) {
+  function handleOutsideInteraction(e: MouseEvent) {
+    const target = e.target as Node | null;
     if (
       ctx.isOpen &&
       menuEl &&
-      !menuEl.contains(e.target) &&
-      e.target.tagName !== "DIALOG"
+      !menuEl.contains(target) &&
+      !(target instanceof HTMLDialogElement)
     ) {
       ctx.close();
     }
@@ -75,7 +77,7 @@
   aria-label="Context Menu"
   inert={!ctx.isOpen}
   bind:this={menuEl}
-  class="fixed z-50 flex min-w-36 flex-col overflow-y-auto rounded-lg border border-input bg-input/30 p-1 shadow-md backdrop-blur-md
+  class="fixed z-50 flex min-w-36 flex-col overflow-y-auto panel rounded-xl p-1
          {ctx.isOpen
     ? 'pointer-events-auto opacity-100'
     : 'pointer-events-none opacity-0'}"

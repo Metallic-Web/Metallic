@@ -1,10 +1,13 @@
-<script>
-  import { getContext } from "svelte";
+<script lang="ts">
+  import type { HTMLButtonAttributes } from "svelte/elements";
+  import { getContextMenu } from "./context.ts";
 
-  let { children, onclick, variant = "default", ...restProps } = $props();
-  const ctx = getContext("ContextMenu");
+  let { children, onclick, ...restProps }: HTMLButtonAttributes = $props();
+  const ctx = getContextMenu();
 
-  function handleClick(e) {
+  function handleClick(
+    e: MouseEvent & { currentTarget: EventTarget & HTMLButtonElement },
+  ) {
     if (onclick) onclick(e);
     ctx.close();
   }

@@ -1,5 +1,7 @@
-export function randomLetter(not) {
-  let letter;
+import type { ChemicalApi, Settings } from "#lib/types.ts";
+
+export function randomLetter(not?: string): string {
+  let letter: string;
   do {
     const base = Math.random() < 0.5 ? 65 : 97;
     letter = String.fromCharCode(base + Math.floor(Math.random() * 26));
@@ -28,8 +30,8 @@ export function normalizeUrl(url = "") {
   return /^https?:\/\//i.test(s) ? s : `https://${s}`;
 }
 
-function isTypingTarget(target) {
-  if (!target) return false;
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return (
     tag === "INPUT" ||
@@ -39,7 +41,10 @@ function isTypingTarget(target) {
   );
 }
 
-export function handlePanicKey(e, settings) {
+export function handlePanicKey(
+  e: KeyboardEvent,
+  settings: Pick<Settings, "panicKey" | "panicURL">,
+) {
   if (
     !settings.panicKey ||
     !settings.panicURL ||
@@ -66,7 +71,7 @@ export function openAboutBlankCloak() {
   window.location.replace("about:blank");
 }
 
-async function findIconHref(chemical, url) {
+async function findIconHref(chemical: ChemicalApi, url: string) {
   const fallback = new URL("/favicon.ico", url).href;
 
   try {
@@ -80,13 +85,16 @@ async function findIconHref(chemical, url) {
       const link =
         doc.querySelector('link[rel*="apple-touch-icon"][href]') ||
         doc.querySelector('link[rel*="icon"][href]');
-      return link ? new URL(link.getAttribute("href"), url).href : fallback;
+      const href = link?.getAttribute("href");
+      return href ? new URL(href, url).href : fallback;
     }
 
     const manifestUrl = new URL("/manifest.json", url).href;
     const manifestRes = await chemical.fetch(manifestUrl);
     if (manifestRes.ok) {
-      const { icons } = await manifestRes.json();
+      const { icons } = (await manifestRes.json()) as {
+        icons?: { src?: string }[];
+      };
       const src = icons?.at(-1)?.src;
       if (src) return new URL(src, manifestUrl).href;
     }
@@ -95,7 +103,10 @@ async function findIconHref(chemical, url) {
   return fallback;
 }
 
-export async function fetchIcon(chemical, rawUrl) {
+export async function fetchIcon(
+  chemical: ChemicalApi | undefined,
+  rawUrl: string,
+): Promise<string> {
   if (!chemical || !rawUrl) return "";
 
   try {
@@ -125,10 +136,10 @@ const PRESERVED_KEYS = [
 ];
 
 export async function clearSiteData() {
-  const preserved = PRESERVED_KEYS.map((key) => [
-    key,
-    localStorage.getItem(key),
-  ]).filter(([, value]) => value !== null);
+  const preserved = PRESERVED_KEYS.flatMap((key) => {
+    const value = localStorage.getItem(key);
+    return value === null ? [] : [[key, value] as const];
+  });
 
   localStorage.clear();
   for (const [key, value] of preserved) localStorage.setItem(key, value);

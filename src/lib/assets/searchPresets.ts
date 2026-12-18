@@ -1,6 +1,12 @@
 import searchEngines from "chemicaljs/searchEngines";
 
-export default [
+export interface SearchPreset {
+  name: string;
+  url: string;
+  icon: string;
+}
+
+const searchPresets: SearchPreset[] = [
   {
     name: "Google",
     url: searchEngines.google,
@@ -27,3 +33,5 @@ export default [
     icon: "/assets/searchEngines/yahoo.ico",
   },
 ];
+
+export default searchPresets;

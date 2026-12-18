@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   const sources = [
     import.meta.env.PUBLIC_ADSTERRA_SOCIAL_BAR_SRC,
     import.meta.env.PUBLIC_ADSTERRA_POPUNDER_SRC,

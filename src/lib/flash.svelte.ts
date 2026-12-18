@@ -1,6 +1,8 @@
 export class Flash {
   active = $state(false);
-  #timer;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+
+  readonly duration: number;
 
   constructor(duration = 2000) {
     this.duration = duration;
@@ -13,6 +15,6 @@ export class Flash {
   }
 }
 
-export function copyText(text, flash) {
+export function copyText(text: string, flash?: Flash) {
   navigator.clipboard.writeText(text).then(() => flash?.trigger());
 }

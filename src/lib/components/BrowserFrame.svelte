@@ -1,7 +1,13 @@
-<script>
-  import { copyText, Flash } from "#lib/flash.svelte.js";
-  import { storage } from "#lib/storage.svelte.js";
-  import { handlePanicKey, isUrl } from "#lib/utils.js";
+<script lang="ts">
+  import { copyText, Flash } from "#lib/flash.svelte.ts";
+  import { storage } from "#lib/storage.svelte.ts";
+  import type {
+    ChemicalApi,
+    FrameApi,
+    PlainSuggestion,
+    Suggestion,
+  } from "#lib/types.ts";
+  import { handlePanicKey, isUrl } from "#lib/utils.ts";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Calculator from "@lucide/svelte/icons/calculator";
@@ -15,24 +21,37 @@
   import Search from "@lucide/svelte/icons/search";
   import Star from "@lucide/svelte/icons/star";
   import X from "@lucide/svelte/icons/x";
+  import Puzzle from "@lucide/svelte/icons/puzzle";
+  import {
+    ExtensionActions,
+    ExtensionPopup,
+    ExtensionsMenu,
+    ExtensionsTrigger,
+  } from "chemicaljs/extensions";
   import Frame from "chemicaljs/Frame";
+  import ExtensionManager from "./ExtensionManager.svelte";
 
   let {
     chemical = $bindable(),
     ready = $bindable(false),
     open = $bindable(false),
     onaddapp,
+  }: {
+    chemical?: ChemicalApi;
+    ready?: boolean;
+    open?: boolean;
+    onaddapp?: (name: string, url: string) => void;
   } = $props();
 
-  let frame = $state();
+  let frame = $state<FrameApi>();
   let url = $state("");
   let originalInput = $state("");
-  let suggestions = $state([]);
+  let suggestions = $state<Suggestion[]>([]);
   let focused = $state(false);
   let typing = $state(false);
   let selectedIndex = $state(-1);
-  let container = $state();
-  let inputEl = $state();
+  let container = $state<HTMLDivElement>();
+  let inputEl = $state<HTMLInputElement>();
   const copied = new Flash();
 
   const recentHistory = $derived(storage.history.slice(0, 6));
@@ -47,20 +66,22 @@
           : null,
   );
 
-  function getItemText(item) {
+  type ListItem = Suggestion | { type: "history"; fullURL: string };
+
+  function getItemText(item: ListItem) {
     if (item.type === "math") return item.data.result;
     if (item.type === "rich") return item.data.title;
     return item.fullURL;
   }
 
-  export function navigate(targetUrl, saveToHistory = true) {
+  export function navigate(targetUrl: string, saveToHistory = true) {
     if (saveToHistory && targetUrl) storage.addHistory(targetUrl);
     url = targetUrl;
     originalInput = targetUrl;
     focused = false;
     typing = false;
     selectedIndex = -1;
-    frame.go(targetUrl, {
+    frame?.go(targetUrl, {
       autoHttps: true,
       searchEngine: storage.settings.searchEngine,
     });
@@ -68,7 +89,7 @@
   }
 
   function close() {
-    frame.reset();
+    frame?.reset();
     open = false;
     url = "";
     originalInput = "";
@@ -78,8 +99,8 @@
     selectedIndex = -1;
   }
 
-  async function handleInput(e) {
-    const val = e.target.value;
+  async function handleInput(e: Event & { currentTarget: HTMLInputElement }) {
+    const val = e.currentTarget.value;
     originalInput = val;
     if (!val.trim()) {
       typing = false;
@@ -102,7 +123,7 @@
         })
         .slice(0, mathItem ? 5 : 6);
 
-      const rawItem = {
+      const rawItem: PlainSuggestion = {
         type: "plain",
         data: [{ text: val, highlight: false }],
         fullURL: val,
@@ -114,12 +135,14 @@
     }
   }
 
-  function handleKeydown(e) {
-    const list =
+  function handleKeydown(
+    e: KeyboardEvent & { currentTarget: HTMLInputElement },
+  ) {
+    const list: ListItem[] =
       mode === "suggestions"
         ? suggestions
         : mode === "history"
-          ? recentHistory.map((h) => ({ type: "history", fullURL: h }))
+          ? recentHistory.map((h) => ({ type: "history" as const, fullURL: h }))
           : [];
 
     if (focused && list.length > 0) {
@@ -145,20 +168,24 @@
         return;
       }
       navigate(url, true);
-      e.target.blur();
+      e.currentTarget.blur();
     } else if (e.key === "Escape") {
       url = originalInput;
       focused = false;
       typing = false;
       selectedIndex = -1;
-      e.target.blur();
+      e.currentTarget.blur();
     }
   }
 </script>
 
 <svelte:window
   onpointerdown={(e) => {
-    if (focused && container && !container.contains(e.target)) {
+    if (
+      focused &&
+      container &&
+      !(e.target instanceof Node && container.contains(e.target))
+    ) {
       focused = false;
       typing = false;
       selectedIndex = -1;
@@ -173,7 +200,7 @@
     <button
       aria-label="Back"
       class="group icon-btn"
-      onclick={() => frame.back()}
+      onclick={() => frame?.back()}
     >
       <ArrowLeft
         size="16"
@@ -183,7 +210,7 @@
     <button
       aria-label="Forward"
       class="group icon-btn"
-      onclick={() => frame.forward()}
+      onclick={() => frame?.forward()}
     >
       <ArrowRight
         size="16"
@@ -193,7 +220,7 @@
     <button
       aria-label="Reload"
       class="group icon-btn"
-      onclick={() => frame.reload()}
+      onclick={() => frame?.reload()}
     >
       <RotateCw
         size="14"
@@ -232,7 +259,7 @@
             disabled={!storage.canAddApp}
             onclick={() => {
               focused = false;
-              onaddapp?.(frame.getTitle(), url);
+              onaddapp?.(frame?.getTitle() ?? "", url);
             }}
             class="mr-1 flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-input/30 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
           >
@@ -384,10 +411,50 @@
       </div>
     </div>
 
+    <div class="flex items-center gap-1">
+      <ExtensionActions class="relative icon-btn data-open:bg-secondary">
+        {#snippet children(ext)}
+          {#if ext.iconUrl}
+            <img src={ext.iconUrl} alt="" class="size-4.5 object-contain" />
+          {:else}
+            <Puzzle size={16} />
+          {/if}
+          {#if ext.badgeText}
+            <span
+              style:background-color={ext.badgeColor || undefined}
+              style:color={ext.badgeTextColor || undefined}
+              class="absolute right-0 bottom-0.5 max-w-full truncate rounded-sm bg-primary px-0.5 text-[0.6rem] leading-3 font-medium text-primary-foreground"
+            >
+              {ext.badgeText}
+            </span>
+          {/if}
+        {/snippet}
+      </ExtensionActions>
+      <div class="relative">
+        <ExtensionsTrigger
+          title="Extensions"
+          class="icon-btn data-open:bg-secondary"
+        >
+          <Puzzle size={16} />
+        </ExtensionsTrigger>
+        <ExtensionsMenu
+          class="absolute top-full right-0 z-50 mt-2 flex w-80 max-w-[calc(100vw-1rem)] flex-col gap-3 panel p-3 text-sm data-dragover:border-primary/60"
+        >
+          <div class="flex flex-col">
+            <span class="font-medium">Extensions</span>
+            <span class="text-xs text-muted">
+              Drop a .crx or .zip here to install
+            </span>
+          </div>
+          <ExtensionManager onopen={(target) => navigate(target, false)} />
+        </ExtensionsMenu>
+      </div>
+    </div>
+
     <button
       aria-label="Fullscreen"
       class="icon-btn"
-      onclick={() => frame.fullscreen()}
+      onclick={() => frame?.fullscreen()}
     >
       <Maximize size="14" />
     </button>
@@ -419,3 +486,5 @@
     bind:chemical
   ></Frame>
 </div>
+
+<ExtensionPopup class="overflow-hidden panel rounded-xl" />

@@ -1,7 +1,13 @@
-<script>
+<script lang="ts">
+  import type { HTMLInputAttributes } from "svelte/elements";
   import { twMerge } from "tailwind-merge";
 
-  let { class: className, ...restProps } = $props();
+  let {
+    class: className,
+    ...restProps
+  }: Omit<HTMLInputAttributes, "class"> & {
+    class?: string;
+  } = $props();
 </script>
 
 <input

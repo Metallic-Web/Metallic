@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import Logo from "#lib/assets/logo.svelte";
 </script>
 

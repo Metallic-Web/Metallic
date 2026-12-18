@@ -180,6 +180,16 @@
   @apply flex w-full items-center text-left transition-colors hover:bg-input/30 data-[active=true]:bg-input/30;
 }
 
+@utility panel {
+  @apply rounded-2xl border border-input text-foreground shadow-xl shadow-black/25;
+  background:
+    linear-gradient(
+      color-mix(in oklab, var(--color-input) 20%, transparent),
+      color-mix(in oklab, var(--color-input) 20%, transparent)
+    ),
+    var(--color-background);
+}
+
 @utility btn-primary {
   @apply border-primary bg-primary text-primary-foreground hover:bg-primary/85 disabled:hover:bg-primary;
 }

@@ -1,41 +1,58 @@
-<script>
+<script lang="ts">
   import ContextMenu from "#lib/components/ui/ContextMenu.svelte";
   import ContextMenuContent from "#lib/components/ui/ContextMenuContent.svelte";
   import ContextMenuItem from "#lib/components/ui/ContextMenuItem.svelte";
   import ContextMenuTrigger from "#lib/components/ui/ContextMenuTrigger.svelte";
-  import { MAX_APPS, storage } from "#lib/storage.svelte.js";
-  import { fetchIcon } from "#lib/utils.js";
+  import { MAX_APPS, storage } from "#lib/storage.svelte.ts";
+  import type { App, ChemicalApi } from "#lib/types.ts";
+  import { fetchIcon } from "#lib/utils.ts";
   import Edit from "@lucide/svelte/icons/pencil";
   import Globe from "@lucide/svelte/icons/globe";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { flip } from "svelte/animate";
   import { cubicOut } from "svelte/easing";
+  import type { TransitionConfig } from "svelte/transition";
 
-  let { chemical, ready, instantHide = false, onopenapp, oneditapp } = $props();
+  let {
+    chemical,
+    ready,
+    instantHide = false,
+    onopenapp,
+    oneditapp,
+  }: {
+    chemical?: ChemicalApi;
+    ready: boolean;
+    instantHide?: boolean;
+    onopenapp?: (url: string) => void;
+    oneditapp?: (app: App) => void;
+  } = $props();
 
-  let rowEl = $state();
-  let draggingId = $state(null);
+  let rowEl = $state<HTMLDivElement>();
+  let draggingId = $state<string | null>(null);
   let startX = 0;
   let startY = 0;
   let isDragging = $state(false);
-  const attemptedIds = new Set();
+  const attemptedIds = new Set<string>();
 
-  function appFly(node, { delay = 0, duration = 400, y = 20 } = {}) {
+  function appFly(
+    _node: Element,
+    { delay = 0, duration = 400, y = 20 } = {},
+  ): TransitionConfig {
     return {
       delay,
       duration,
       easing: cubicOut,
-      css: (t, u) =>
+      css: (t: number, u: number) =>
         `opacity: ${t}; transform: ${u === 0 ? "none" : `translateY(${u * y}px)`};`,
     };
   }
 
-  function appOut() {
+  function appOut(_node: Element): TransitionConfig {
     if (instantHide) return { duration: 0 };
-    return { duration: 150, css: (t) => `opacity: ${t};` };
+    return { duration: 150, css: (t: number) => `opacity: ${t};` };
   }
 
-  function getSlotIndex(clientX, clientY) {
+  function getSlotIndex(clientX: number, clientY: number) {
     if (!rowEl) return -1;
     let closest = -1;
     let closestDistance = Infinity;
@@ -53,7 +70,7 @@
     return closest;
   }
 
-  function handlePointerDown(e, id) {
+  function handlePointerDown(e: PointerEvent, id: string) {
     if (e.button !== 0) return;
     draggingId = id;
     startX = e.clientX;
@@ -61,7 +78,7 @@
     isDragging = false;
   }
 
-  function handlePointerMove(e) {
+  function handlePointerMove(e: PointerEvent) {
     if (!draggingId) return;
     if (!isDragging && Math.hypot(e.clientX - startX, e.clientY - startY) > 4) {
       isDragging = true;
@@ -146,11 +163,11 @@
           </ContextMenuTrigger>
           <ContextMenuContent>
             <ContextMenuItem onclick={() => oneditapp?.(app)}>
-              <Edit size="16" />
+              <Edit size={16} />
               <span>Edit</span>
             </ContextMenuItem>
             <ContextMenuItem onclick={() => storage.removeApp(app.id)}>
-              <Trash2 size="16" />
+              <Trash2 size={16} />
               <span>Remove</span>
             </ContextMenuItem>
           </ContextMenuContent>

@@ -1,5 +1,8 @@
-<script>
-  let { class: className = "", ...rest } = $props();
+<script lang="ts">
+  import type { SVGAttributes } from "svelte/elements";
+
+  let { class: className = "", ...rest }: SVGAttributes<SVGSVGElement> =
+    $props();
 
   const maskId = `logo-mask-${Math.random().toString(36).slice(2)}`;
 </script>

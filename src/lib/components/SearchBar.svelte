@@ -1,7 +1,8 @@
-<script>
-  import { copyText, Flash } from "#lib/flash.svelte.js";
-  import { storage } from "#lib/storage.svelte.js";
-  import { isUrl } from "#lib/utils.js";
+<script lang="ts">
+  import { copyText, Flash } from "#lib/flash.svelte.ts";
+  import { storage } from "#lib/storage.svelte.ts";
+  import type { ChemicalApi, Suggestion } from "#lib/types.ts";
+  import { isUrl } from "#lib/utils.ts";
   import Calculator from "@lucide/svelte/icons/calculator";
   import Check from "@lucide/svelte/icons/check";
   import Copy from "@lucide/svelte/icons/copy";
@@ -16,12 +17,17 @@
     dropdownOpen = $bindable(false),
     onsearch,
     onfocusinput,
+  }: {
+    chemical?: ChemicalApi;
+    dropdownOpen?: boolean;
+    onsearch?: (target: string) => void;
+    onfocusinput?: () => void;
   } = $props();
 
   let query = $state("");
-  let suggestions = $state([]);
+  let suggestions = $state<Suggestion[]>([]);
   let focused = $state(false);
-  let container = $state();
+  let container = $state<HTMLDivElement>();
   let selectedIndex = $state(-1);
   const copied = new Flash();
 
@@ -37,7 +43,7 @@
           : null,
   );
 
-  const items = $derived(
+  const items: (string | Suggestion)[] = $derived(
     mode === "history"
       ? recentHistory
       : mode === "suggestions"
@@ -49,14 +55,14 @@
     dropdownOpen = mode !== null;
   });
 
-  function activate(item) {
+  function activate(item: string | Suggestion) {
     if (typeof item === "string") return submit(item);
     if (item.type === "math") return copyText(item.data.result, copied);
     submit(item.type === "rich" ? item.data.title : item.fullURL);
   }
 
-  async function handleInput(e) {
-    const val = e.target.value;
+  async function handleInput(e: Event & { currentTarget: HTMLInputElement }) {
+    const val = e.currentTarget.value;
     selectedIndex = -1;
     if (!val.trim()) {
       suggestions = [];
@@ -71,7 +77,7 @@
     }
   }
 
-  function submit(target) {
+  function submit(target: string) {
     if (!target) return;
     focused = false;
     selectedIndex = -1;
@@ -80,7 +86,9 @@
     onsearch?.(target);
   }
 
-  function handleKeydown(e) {
+  function handleKeydown(
+    e: KeyboardEvent & { currentTarget: HTMLInputElement },
+  ) {
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
@@ -93,19 +101,24 @@
         activate(item);
       } else if (query.trim()) {
         submit(query);
-        e.target.blur();
+        e.currentTarget.blur();
       }
     } else if (e.key === "Escape") {
       focused = false;
       selectedIndex = -1;
-      e.target.blur();
+      e.currentTarget.blur();
     }
   }
 </script>
 
 <svelte:window
   onpointerdown={(e) => {
-    if (focused && container && !container.contains(e.target)) focused = false;
+    if (
+      focused &&
+      container &&
+      !(e.target instanceof Node && container.contains(e.target))
+    )
+      focused = false;
   }}
 />
 

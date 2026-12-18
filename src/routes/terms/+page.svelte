@@ -1,7 +1,7 @@
-<script>
+<script lang="ts">
   import Head from "#lib/components/Head.svelte";
   import Obfuscate from "#lib/components/Obfuscate.svelte";
-  import { links } from "#lib/links.js";
+  import { links } from "#lib/links.ts";
 
   let updated = new Date(1793244940602);
 </script>

@@ -42,11 +42,11 @@ Run `pnpm build` to build Metallic to the `/build/` folder. If you are going to 
 
 ### Code quality
 
-Run `pnpm check` to type-check and lint the Svelte components, and `pnpm format` to format the code with Prettier.
+Run `pnpm check` to type-check the TypeScript and Svelte code, and `pnpm format` to format the code with Prettier.
 
 ### Service
 
-Run `pnpm start` to run Metallic on `localhost:8000`
+Run `pnpm start` to run Metallic on `localhost:8000`. This runs `index.ts` directly, so it needs Node.js 24 or newer.
 
 ## Adsterra
 

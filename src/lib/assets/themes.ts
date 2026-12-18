@@ -1,4 +1,4 @@
-export default [
+const themes = [
   { name: "Metallic" },
   { name: "Space" },
   { name: "Lime" },
@@ -7,4 +7,8 @@ export default [
   { name: "Catppuccin Macchiato" },
   { name: "Catppuccin Frappé" },
   { name: "Catppuccin Latte" },
-];
+] as const;
+
+export type ThemeName = (typeof themes)[number]["name"];
+
+export default themes;

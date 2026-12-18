@@ -1,9 +1,9 @@
-<script>
+<script lang="ts">
   import logo from "#lib/assets/logo.svg";
-  import { storage } from "#lib/storage.svelte.js";
-  import { hiddenClass } from "#lib/utils.js";
+  import { storage } from "#lib/storage.svelte.ts";
+  import { hiddenClass } from "#lib/utils.ts";
 
-  let { title, icon } = $props();
+  let { title, icon }: { title?: string | number; icon?: string } = $props();
 
   const activeTitle = $derived(
     storage.settings.maskTitle || (title ? `${title} | Metallic` : "Metallic"),

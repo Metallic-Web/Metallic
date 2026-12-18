@@ -1,38 +1,48 @@
-<script>
-  import masks from "#lib/assets/masks.js";
-  import searchPresets from "#lib/assets/searchPresets.js";
-  import themes from "#lib/assets/themes.js";
-  import { Flash } from "#lib/flash.svelte.js";
-  import { storage } from "#lib/storage.svelte.js";
+<script lang="ts">
+  import masks from "#lib/assets/masks.ts";
+  import searchPresets from "#lib/assets/searchPresets.ts";
+  import themes from "#lib/assets/themes.ts";
+  import { Flash } from "#lib/flash.svelte.ts";
+  import { storage } from "#lib/storage.svelte.ts";
   import {
     clearSiteData,
     defaultWisp,
     openAboutBlankCloak,
-  } from "#lib/utils.js";
+  } from "#lib/utils.ts";
+  import type { Transport } from "#lib/types.ts";
   import Ban from "@lucide/svelte/icons/ban";
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Globe from "@lucide/svelte/icons/globe";
+  import Puzzle from "@lucide/svelte/icons/puzzle";
   import Search from "@lucide/svelte/icons/search";
   import Settings from "@lucide/svelte/icons/settings";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import type { Snippet } from "svelte";
   import { fade, fly, slide } from "svelte/transition";
+  import ExtensionManager from "./ExtensionManager.svelte";
   import Switch from "./ui/Switch.svelte";
 
   let {
     open = $bindable(false),
-    transport = $bindable(""),
+    transport = $bindable("epoxy"),
     wisp = $bindable(""),
+    onopenurl,
+  }: {
+    open?: boolean;
+    transport?: Transport;
+    wisp?: string;
+    onopenurl?: (url: string) => void;
   } = $props();
 
-  const transports = [
+  const transports: { id: Transport; label: string }[] = [
     { id: "epoxy", label: "Epoxy" },
     { id: "libcurl", label: "Libcurl" },
   ];
 
-  let buttonEl = $state();
-  let dropdownEl = $state();
-  let openSection = $state(null);
+  let buttonEl = $state<HTMLButtonElement>();
+  let dropdownEl = $state<HTMLDivElement>();
+  let openSection = $state<string | null>(null);
   let recordingKey = $state(false);
   let maskIconFailed = $state(false);
   const clearedHistory = new Flash();
@@ -51,7 +61,7 @@
     maskIconFailed = false;
   });
 
-  function toggleSection(section) {
+  function toggleSection(section: string) {
     openSection = openSection === section ? null : section;
   }
 
@@ -60,27 +70,24 @@
     recordingKey = false;
   }
 
-  function setMask(title, icon) {
+  function setMask(title: string, icon: string) {
     storage.updateSetting("maskTitle", title);
     storage.updateSetting("maskIcon", icon);
   }
 
-  function setTransport(id) {
+  function setTransport(id: Transport) {
     transport = id;
     storage.updateSetting("transport", id);
   }
 
-  function handlePointerDown(e) {
-    if (
-      open &&
-      !buttonEl?.contains(e.target) &&
-      !dropdownEl?.contains(e.target)
-    ) {
+  function handlePointerDown(e: PointerEvent) {
+    const target = e.target as Node | null;
+    if (open && !buttonEl?.contains(target) && !dropdownEl?.contains(target)) {
       close();
     }
   }
 
-  function handleKeydown(e) {
+  function handleKeydown(e: KeyboardEvent) {
     if (recordingKey) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -93,7 +100,7 @@
     }
   }
 
-  function toggleHistory(enabled) {
+  function toggleHistory(enabled: boolean) {
     storage.updateSetting("history", enabled);
     if (!enabled) storage.updateHistory([]);
   }
@@ -114,14 +121,14 @@
   onkeydowncapture={handleKeydown}
 />
 
-{#snippet heading(title, description)}
+{#snippet heading(title: string, description: string)}
   <div class="flex flex-col">
     <span class="font-medium">{title}</span>
     <span class="text-xs text-muted">{description}</span>
   </div>
 {/snippet}
 
-{#snippet sectionToggle(id, label, icon)}
+{#snippet sectionToggle(id: string, label: string, icon: Snippet)}
   <button
     type="button"
     onclick={() => toggleSection(id)}
@@ -142,7 +149,12 @@
   </button>
 {/snippet}
 
-{#snippet toggleRow(title, description, checked, onchange)}
+{#snippet toggleRow(
+  title: string,
+  description: string,
+  checked: boolean,
+  onchange: (checked: boolean) => void,
+)}
   <label class="flex cursor-pointer items-center justify-between gap-4">
     {@render heading(title, description)}
     <Switch {checked} onchange={(e) => onchange(e.currentTarget.checked)} />
@@ -150,7 +162,7 @@
 {/snippet}
 
 <div
-  class="pointer-events-none fixed top-4 right-4 z-20 flex flex-col items-end"
+  class="pointer-events-none fixed top-4 right-4 z-30 flex flex-col items-end"
 >
   <button
     bind:this={buttonEl}
@@ -177,7 +189,7 @@
       aria-label="Settings"
       in:fly={{ y: -10, duration: 200 }}
       out:fade={{ duration: 150 }}
-      class="pointer-events-auto mt-2 flex max-h-[calc(100dvh-4.5rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-5 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card/70 p-4 text-sm shadow-2xl shadow-black/30 backdrop-blur-xl"
+      class="pointer-events-auto mt-2 flex max-h-[calc(100dvh-4.5rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-5 overflow-y-auto overscroll-contain panel p-4 text-sm"
     >
       <section class="flex flex-col *:first:mb-2">
         <div class="flex items-center justify-between">
@@ -396,6 +408,26 @@
             class="field flex-1"
           />
         </div>
+      </section>
+
+      <section class="flex flex-col *:first:mb-2">
+        {@render heading("Extensions", "Chrome extensions for proxied sites")}
+        {#snippet puzzleIcon()}
+          <Puzzle size="16" class="text-muted" />
+        {/snippet}
+        {@render sectionToggle("extensions", "Manage Extensions", puzzleIcon)}
+        {#if openSection === "extensions"}
+          <div transition:slide={{ duration: 200 }} class="overflow-hidden">
+            <div class="flex flex-col gap-2 pt-2">
+              <ExtensionManager
+                onopen={(url) => {
+                  close();
+                  onopenurl?.(url);
+                }}
+              />
+            </div>
+          </div>
+        {/if}
       </section>
 
       <section class="flex flex-col *:first:mb-2">

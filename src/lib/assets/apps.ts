@@ -1,4 +1,6 @@
-export default [
+import type { App } from "#lib/types.ts";
+
+const apps: Omit<App, "id">[] = [
   {
     name: "Google",
     url: "https://www.google.com",
@@ -24,3 +26,5 @@ export default [
     url: "https://chatgpt.com/",
   },
 ];
+
+export default apps;
