@@ -8,7 +8,9 @@
   import SettingsDropdown from "#lib/components/SettingsDropdown.svelte";
   import { initObsidian } from "#lib/obsidian.js";
   import { storage } from "#lib/storage.svelte.js";
-  import { Gamepad2, LayoutGrid, Plus } from "@lucide/svelte";
+  import Gamepad2 from "@lucide/svelte/icons/gamepad-2";
+  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+  import Plus from "@lucide/svelte/icons/plus";
   import Chemical from "chemicaljs/Chemical";
   import { scale } from "svelte/transition";
 
@@ -20,7 +22,6 @@
   let showApps = $state(false);
   let showSettings = $state(false);
   let searchDropdownOpen = $state(false);
-  let frameOpen = $state(false);
 
   let browserFrame = $state();
   let appDialog = $state();
@@ -31,27 +32,28 @@
     browserFrame?.navigate(targetUrl, saveToHistory);
   }
 
-  $effect(() => {
-    initObsidian();
-  });
+  initObsidian();
 </script>
 
 <Head />
 
 <Chemical bind:this={chemical} bind:ready bind:transport bind:wisp />
 
-<SettingsDropdown
-  bind:open={showSettings}
-  bind:transport
-  bind:wisp
-/>
+<SettingsDropdown bind:open={showSettings} bind:transport bind:wisp />
 
 <AppDialog bind:this={appDialog} {chemical} {ready} />
 
-<div class="w-full h-full flex flex-col items-center justify-center">
+<main
+  class={[
+    "flex h-full w-full flex-col items-center justify-center",
+    showApps && "max-sm:justify-start max-sm:pt-28",
+  ]}
+>
   <div class="relative flex flex-col items-center">
-    <div class="flex flex-col gap-4 items-center">
-      <h1 class="font-semibold text-4xl tracking-wide mb-8 text-primary">
+    <div class="flex flex-col items-center gap-4">
+      <h1
+        class="mb-6 text-4xl font-semibold tracking-tight text-primary sm:mb-8 sm:text-5xl"
+      >
         Metallic
       </h1>
 
@@ -68,12 +70,12 @@
 
     {#if !searchDropdownOpen}
       <div
-        class="absolute top-full inset-x-0 pt-4 z-20 flex justify-center pointer-events-none"
+        class="pointer-events-none absolute inset-x-0 top-full z-20 flex justify-center pt-4"
       >
-        <div class="relative flex items-center gap-2 pointer-events-auto">
+        <div class="pointer-events-auto relative flex items-center gap-2">
           <button
             onclick={() => openUrl("https://playobsidian.com/library", false)}
-            class="h-7 px-2.5 py-0.5 text-[0.8rem] rounded-full border border-input flex items-center cursor-pointer gap-1 transition-colors hover:bg-secondary"
+            class="pill"
           >
             <Gamepad2 size="14" />
             <Obfuscate text="Games" />
@@ -81,12 +83,14 @@
 
           <button
             onclick={() => (showApps = !showApps)}
-            class={"h-7 px-2.5 py-0.5 text-[0.8rem] rounded-full border border-input flex items-center cursor-pointer gap-1 transition-colors hover:bg-secondary " +
-              (showApps ? "bg-secondary" : "")}
+            aria-expanded={showApps}
+            class={["pill", showApps && "bg-secondary"]}
           >
             <LayoutGrid
-              class={"transition-colors " +
-                (showApps ? "fill-current" : "fill-transparent")}
+              class={[
+                "transition-colors",
+                showApps ? "fill-current" : "fill-transparent",
+              ]}
               size="14"
             />
             <span>Apps</span>
@@ -95,11 +99,12 @@
           {#if showApps}
             <button
               type="button"
-              aria-label="Add App"
-              disabled={storage.apps.length >= 12}
+              aria-label="Add app"
+              title="Add app"
+              disabled={!storage.canAddApp}
               onclick={() => appDialog?.openAdd()}
               transition:scale={{ duration: 150, start: 0.6 }}
-              class="absolute left-full ml-2 size-7 rounded-full border border-input flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary disabled:opacity-50 disabled:cursor-default disabled:hover:bg-transparent outline-none"
+              class="absolute left-full ml-2 pill size-7 justify-center px-0 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
             >
               <Plus size="14" />
             </button>
@@ -118,11 +123,11 @@
       />
     {/if}
   </div>
-</div>
+</main>
 
 <BrowserFrame
   bind:this={browserFrame}
   bind:chemical
   bind:ready
-  bind:open={frameOpen}
+  onaddapp={(name, url) => appDialog?.openAdd(name, url)}
 />

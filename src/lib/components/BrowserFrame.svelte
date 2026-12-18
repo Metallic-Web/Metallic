@@ -1,28 +1,27 @@
 <script>
+  import { copyText, Flash } from "#lib/flash.svelte.js";
   import { storage } from "#lib/storage.svelte.js";
-  import { isUrl, normalizeUrl } from "#lib/utils.js";
-  import {
-    ArrowLeft,
-    ArrowRight,
-    Calculator,
-    Check,
-    Copy,
-    Globe,
-    History,
-    Maximize,
-    RotateCcwClock,
-    RotateCw,
-    Search,
-    Star,
-    X,
-  } from "@lucide/svelte";
+  import { handlePanicKey, isUrl } from "#lib/utils.js";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Calculator from "@lucide/svelte/icons/calculator";
+  import Check from "@lucide/svelte/icons/check";
+  import Copy from "@lucide/svelte/icons/copy";
+  import Globe from "@lucide/svelte/icons/globe";
+  import History from "@lucide/svelte/icons/history";
+  import Maximize from "@lucide/svelte/icons/maximize";
+  import RotateCcwClock from "@lucide/svelte/icons/rotate-ccw-clock";
+  import RotateCw from "@lucide/svelte/icons/rotate-cw";
+  import Search from "@lucide/svelte/icons/search";
+  import Star from "@lucide/svelte/icons/star";
+  import X from "@lucide/svelte/icons/x";
   import Frame from "chemicaljs/Frame";
-  import AppDialog from "./AppDialog.svelte";
 
   let {
     chemical = $bindable(),
     ready = $bindable(false),
     open = $bindable(false),
+    onaddapp,
   } = $props();
 
   let frame = $state();
@@ -33,10 +32,8 @@
   let typing = $state(false);
   let selectedIndex = $state(-1);
   let container = $state();
-  let appDialog = $state();
   let inputEl = $state();
-  let copied = $state(false);
-  let timeoutId = null;
+  const copied = new Flash();
 
   const recentHistory = $derived(storage.history.slice(0, 6));
 
@@ -144,7 +141,7 @@
       const selected = list[selectedIndex];
       if (mode === "suggestions" && selected?.type === "math") {
         e.preventDefault();
-        handleCopy(selected.data.result);
+        copyText(selected.data.result, copied);
         return;
       }
       navigate(url, true);
@@ -156,17 +153,6 @@
       selectedIndex = -1;
       e.target.blur();
     }
-  }
-
-  function handleCopy(result) {
-    navigator.clipboard.writeText(result);
-    copied = true;
-
-    if (timeoutId) clearTimeout(timeoutId);
-
-    timeoutId = setTimeout(() => {
-      copied = false;
-    }, 2000);
   }
 </script>
 
@@ -180,15 +166,13 @@
   }}
 />
 
-<AppDialog bind:this={appDialog} {chemical} {ready} />
-
-<div class={open ? "bg-background fixed inset-0 z-30 flex flex-col" : "hidden"}>
+<div class={open ? "fixed inset-0 z-30 flex flex-col bg-background" : "hidden"}>
   <div
-    class="h-12 px-2 flex items-center gap-2 border-b border-border bg-background relative z-40"
+    class="relative z-40 flex h-12 items-center gap-2 border-b border-border bg-background px-2"
   >
     <button
       aria-label="Back"
-      class="group rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary size-8 shrink-0"
+      class="group icon-btn"
       onclick={() => frame.back()}
     >
       <ArrowLeft
@@ -198,7 +182,7 @@
     </button>
     <button
       aria-label="Forward"
-      class="group rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary size-8 shrink-0"
+      class="group icon-btn"
       onclick={() => frame.forward()}
     >
       <ArrowRight
@@ -208,7 +192,7 @@
     </button>
     <button
       aria-label="Reload"
-      class="group rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary size-8 shrink-0"
+      class="group icon-btn"
       onclick={() => frame.reload()}
     >
       <RotateCw
@@ -217,12 +201,12 @@
       />
     </button>
 
-    <div bind:this={container} class="relative flex-1 h-8">
+    <div bind:this={container} class="relative h-8 flex-1">
       <div
-        class="absolute top-0 left-0 right-0 rounded-2xl border border-input bg-background overflow-hidden flex flex-col z-50"
+        class="absolute inset-x-0 top-0 z-50 flex flex-col overflow-hidden rounded-2xl border border-input bg-background transition-colors focus-within:border-primary/60 has-[.dropdown]:shadow-xl has-[.dropdown]:shadow-black/30"
       >
-        <div class="flex items-center h-7.5 text-sm w-full bg-input/30">
-          <div class="flex justify-center items-center w-8 h-full shrink-0">
+        <div class="flex h-7.5 w-full items-center bg-input/30 text-sm">
+          <div class="flex h-full w-8 shrink-0 items-center justify-center">
             <Search size="16" class="text-muted" />
           </div>
           <input
@@ -235,20 +219,31 @@
             }}
             onkeydown={handleKeydown}
             oninput={handleInput}
-            placeholder="Search or Type URL"
-            class="w-full h-full pr-2 bg-transparent outline-none placeholder:text-muted"
+            placeholder="Search or type a URL"
+            aria-label="Search or type a URL"
+            autocomplete="off"
+            spellcheck="false"
+            class="h-full w-full bg-transparent pr-2 outline-none placeholder:text-muted"
           />
           <button
-            disabled={storage.apps.length >= 12}
-            onclick={() => appDialog.openAdd(frame.getTitle(), url)}
-            class="flex justify-center items-center size-6 mr-1 shrink-0 cursor-pointer hover:bg-input/30 rounded-full disabled:opacity-50 disabled:cursor-default disabled:hover:bg-transparent outline-none"
+            type="button"
+            aria-label="Add to apps"
+            title="Add to apps"
+            disabled={!storage.canAddApp}
+            onclick={() => {
+              focused = false;
+              onaddapp?.(frame.getTitle(), url);
+            }}
+            class="mr-1 flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-input/30 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
           >
             <Star size="16" class="text-muted" />
           </button>
         </div>
 
         {#if mode}
-          <div class="flex flex-col w-full bg-input/30 border-t border-input">
+          <div
+            class="dropdown flex w-full flex-col border-t border-input bg-input/30 py-1"
+          >
             {#if mode === "history"}
               {#each recentHistory as item, i}
                 <div
@@ -257,16 +252,16 @@
                   role="button"
                   tabindex="0"
                   onkeydown={(e) => e.key === "Enter" && navigate(item, true)}
-                  class={"text-left w-full h-8 cursor-pointer flex items-center justify-between pr-1.5 transition-colors " +
-                    (selectedIndex === i ? "bg-input/30" : "hover:bg-input/30")}
+                  data-active={selectedIndex === i}
+                  class="row-item h-8 justify-between pr-1.5"
                 >
-                  <div class="flex items-center h-full min-w-0 flex-1">
+                  <div class="flex h-full min-w-0 flex-1 items-center">
                     <div
-                      class="size-8 flex items-center justify-center shrink-0"
+                      class="flex size-8 shrink-0 items-center justify-center"
                     >
                       <History class="text-muted" size="16" />
                     </div>
-                    <span class="text-sm truncate">{item}</span>
+                    <span class="truncate text-sm">{item}</span>
                   </div>
                   <button
                     type="button"
@@ -275,7 +270,7 @@
                       e.stopPropagation();
                       storage.removeHistory(item);
                     }}
-                    class="size-6 rounded-full flex items-center justify-center text-muted hover:bg-input/30 transition-colors cursor-pointer shrink-0"
+                    class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-input/30"
                   >
                     <X size="14" />
                   </button>
@@ -285,29 +280,27 @@
               {#each suggestions as suggestion, i}
                 {#if suggestion.type === "math"}
                   <button
-                    onclick={() => handleCopy(suggestion.data.result)}
+                    onclick={() => copyText(suggestion.data.result, copied)}
                     onmouseenter={() => (selectedIndex = i)}
-                    class={"text-left w-full h-8 pr-1.5 cursor-pointer flex items-center transition-colors " +
-                      (selectedIndex === i
-                        ? "bg-input/30"
-                        : "hover:bg-input/30")}
+                    data-active={selectedIndex === i}
+                    class="row-item h-8 pr-1.5"
                   >
                     <div
-                      class="size-8 flex items-center justify-center shrink-0"
+                      class="flex size-8 shrink-0 items-center justify-center"
                     >
                       <Calculator class="text-muted" size="15" />
                     </div>
                     <div
-                      class="h-full w-full min-w-0 flex items-center justify-between text-sm"
+                      class="flex h-full w-full min-w-0 items-center justify-between text-sm"
                     >
-                      <p class="leading-4.5 truncate">
+                      <p class="truncate leading-4.5">
                         <span>{suggestion.data.equation}</span>
                         <span>= {suggestion.data.result}</span>
                       </p>
                       <div
-                        class="size-6 rounded-full flex items-center justify-center text-muted hover:bg-input/30 transition-colors cursor-pointer shrink-0"
+                        class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-input/30"
                       >
-                        {#if copied}
+                        {#if copied.active}
                           <Check size="14" />
                         {:else}
                           <Copy size="14" />
@@ -319,13 +312,11 @@
                   <button
                     onclick={() => navigate(suggestion.fullURL, true)}
                     onmouseenter={() => (selectedIndex = i)}
-                    class={"text-left w-full h-8 cursor-pointer flex items-center transition-colors " +
-                      (selectedIndex === i
-                        ? "bg-input/30"
-                        : "hover:bg-input/30")}
+                    data-active={selectedIndex === i}
+                    class="row-item h-8"
                   >
                     <div
-                      class="size-8 flex items-center justify-center shrink-0"
+                      class="flex size-8 shrink-0 items-center justify-center"
                     >
                       {#if storage.isInHistory(suggestion.fullURL)}
                         <RotateCcwClock class="text-muted" size="16" />
@@ -336,9 +327,9 @@
                       {/if}
                     </div>
                     <div
-                      class="h-full w-full min-w-0 flex items-center text-sm"
+                      class="flex h-full w-full min-w-0 items-center text-sm"
                     >
-                      <span class="truncate w-full">
+                      <span class="w-full truncate">
                         {#each suggestion.data as part}
                           {#if part.highlight}
                             <b>{part.text}</b>
@@ -353,13 +344,11 @@
                   <button
                     onclick={() => navigate(suggestion.data.title, true)}
                     onmouseenter={() => (selectedIndex = i)}
-                    class={"text-left w-full h-8 cursor-pointer flex items-center transition-colors " +
-                      (selectedIndex === i
-                        ? "bg-input/30"
-                        : "hover:bg-input/30")}
+                    data-active={selectedIndex === i}
+                    class="row-item h-8"
                   >
                     <div
-                      class="size-8 flex items-center justify-center shrink-0"
+                      class="flex size-8 shrink-0 items-center justify-center"
                     >
                       {#if storage.isInHistory(suggestion.data.title)}
                         <History class="text-muted" size="16" />
@@ -374,9 +363,9 @@
                       {/if}
                     </div>
                     <div
-                      class="h-full w-full min-w-0 flex items-center text-sm"
+                      class="flex h-full w-full min-w-0 items-center text-sm"
                     >
-                      <p class="leading-4.5 truncate w-full">
+                      <p class="w-full truncate leading-4.5">
                         {suggestion.data.title}
                         {#if suggestion.data.description}
                           <span class="text-muted">
@@ -397,17 +386,13 @@
 
     <button
       aria-label="Fullscreen"
-      class="rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary size-8 shrink-0"
+      class="icon-btn"
       onclick={() => frame.fullscreen()}
     >
       <Maximize size="14" />
     </button>
 
-    <button
-      aria-label="Close Frame"
-      class="rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary size-8 shrink-0"
-      onclick={close}
-    >
+    <button aria-label="Close" class="icon-btn" onclick={close}>
       <X size="16" />
     </button>
   </div>
@@ -421,19 +406,7 @@
       selectedIndex = -1;
       inputEl?.blur();
     }}
-    onkeydown={(e) => {
-      const tag = e.target?.tagName;
-      if (
-        tag !== "INPUT" &&
-        tag !== "TEXTAREA" &&
-        !e.target?.isContentEditable &&
-        storage.settings.panicKey &&
-        storage.settings.panicURL &&
-        e.key === storage.settings.panicKey
-      ) {
-        window.location.replace(normalizeUrl(storage.settings.panicURL));
-      }
-    }}
+    onkeydown={(e) => handlePanicKey(e, storage.settings)}
     onchange={(newURL) => {
       url = newURL;
       originalInput = newURL;

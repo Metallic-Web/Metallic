@@ -1,0 +1,7 @@
+build
+.svelte-kit
+node_modules
+pnpm-lock.yaml
+static
+LICENSE
+CONTRIBUTING.md

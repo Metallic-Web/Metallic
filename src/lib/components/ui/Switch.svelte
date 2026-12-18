@@ -1,17 +1,15 @@
 <script>
   import { twMerge } from "tailwind-merge";
-  import { tv } from "tailwind-variants";
 
-  let { class: className, disabled, ...restProps } = $props();
-
-  const card = tv({
-    base: "appearance-none cursor-pointer transition-colors bg-input/80 checked:bg-foreground w-8 h-4.5 rounded-full flex items-center before:content-[''] before:h-4 before:w-4 before:rounded-full before:bg-foreground checked:before:bg-card before:block before:translate-x-0.25 checked:before:translate-x-3.75 before:transition-[translate,background,border] shrink-0 disabled:opacity-50 disabled:cursor-default",
-  });
+  let { class: className, ...restProps } = $props();
 </script>
 
 <input
-  class={twMerge(card(), className)}
-  {disabled}
   {...restProps}
   type="checkbox"
+  role="switch"
+  class={twMerge(
+    "flex h-4.5 w-8 shrink-0 cursor-pointer appearance-none items-center rounded-full bg-input/80 transition-colors outline-none before:block before:size-4 before:translate-x-0.25 before:rounded-full before:bg-foreground before:transition-[translate,background-color] before:content-[''] checked:bg-primary checked:before:translate-x-3.75 focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-default disabled:opacity-50",
+    className,
+  )}
 />

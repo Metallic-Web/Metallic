@@ -2,17 +2,20 @@
   import masks from "#lib/assets/masks.js";
   import searchPresets from "#lib/assets/searchPresets.js";
   import themes from "#lib/assets/themes.js";
+  import { Flash } from "#lib/flash.svelte.js";
   import { storage } from "#lib/storage.svelte.js";
-  import { clearSiteData, normalizeUrl } from "#lib/utils.js";
   import {
-    Ban,
-    Check,
-    ChevronDown,
-    Globe,
-    Search,
-    Settings,
-    ShieldCheck,
-  } from "@lucide/svelte";
+    clearSiteData,
+    defaultWisp,
+    openAboutBlankCloak,
+  } from "#lib/utils.js";
+  import Ban from "@lucide/svelte/icons/ban";
+  import Check from "@lucide/svelte/icons/check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Globe from "@lucide/svelte/icons/globe";
+  import Search from "@lucide/svelte/icons/search";
+  import Settings from "@lucide/svelte/icons/settings";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import { fade, fly, slide } from "svelte/transition";
   import Switch from "./ui/Switch.svelte";
 
@@ -22,23 +25,39 @@
     wisp = $bindable(""),
   } = $props();
 
+  const transports = [
+    { id: "epoxy", label: "Epoxy" },
+    { id: "libcurl", label: "Libcurl" },
+  ];
+
   let buttonEl = $state();
   let dropdownEl = $state();
   let openSection = $state(null);
   let recordingKey = $state(false);
-  let clearedHistory = $state(false);
-  let clearedSiteData = $state(false);
-  let timeoutId = null;
-  let defaultWisp = import.meta.env.VITE_WISP_URL
-    ? import.meta.env.VITE_WISP_URL.replace("{host}", location.hostname)
-    : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/wisp/`;
+  let maskIconFailed = $state(false);
+  const clearedHistory = new Flash();
+  const clearedSiteData = new Flash();
 
   const activePreset = $derived(
     searchPresets.find((e) => e.url === storage.settings.searchEngine),
   );
 
-  function toggleSection(sec) {
-    openSection = openSection === sec ? null : sec;
+  const panicKeyLabel = $derived(
+    storage.settings.panicKey === " " ? "Space" : storage.settings.panicKey,
+  );
+
+  $effect(() => {
+    storage.settings.maskIcon;
+    maskIconFailed = false;
+  });
+
+  function toggleSection(section) {
+    openSection = openSection === section ? null : section;
+  }
+
+  function close() {
+    open = false;
+    recordingKey = false;
   }
 
   function setMask(title, icon) {
@@ -46,98 +65,106 @@
     storage.updateSetting("maskIcon", icon);
   }
 
+  function setTransport(id) {
+    transport = id;
+    storage.updateSetting("transport", id);
+  }
+
   function handlePointerDown(e) {
     if (
       open &&
-      buttonEl &&
-      !buttonEl.contains(e.target) &&
+      !buttonEl?.contains(e.target) &&
       !dropdownEl?.contains(e.target)
     ) {
-      open = false;
-      recordingKey = false;
+      close();
     }
   }
 
   function handleKeydown(e) {
     if (recordingKey) {
       e.preventDefault();
-      e.stopPropagation();
-      const key = e.key === "Escape" || e.key === "Backspace" ? "" : e.key;
-      storage.updateSetting("panicKey", key);
+      e.stopImmediatePropagation();
+      const cleared = e.key === "Escape" || e.key === "Backspace";
+      storage.updateSetting("panicKey", cleared ? "" : e.key);
       recordingKey = false;
-      return;
-    }
-
-    const tag = e.target?.tagName;
-    if (
-      tag !== "INPUT" &&
-      tag !== "TEXTAREA" &&
-      storage.settings.panicKey &&
-      storage.settings.panicURL &&
-      e.key === storage.settings.panicKey
-    ) {
-      window.location.replace(normalizeUrl(storage.settings.panicURL));
+    } else if (open && e.key === "Escape") {
+      close();
+      buttonEl?.focus();
     }
   }
 
-  function aboutBlankCloak() {
-    const currentURL = window.location.href;
-    const win = window.open("about:blank", "_blank");
-
-    if (win) {
-      win.document.write(
-        `<body style="margin:0"><iframe src="${currentURL}" style="width:100vw;height:100vh;border:none;display:block"></iframe></body>`,
-      );
-      win.document.close();
-    }
-
-    window.location.replace("about:blank");
+  function toggleHistory(enabled) {
+    storage.updateSetting("history", enabled);
+    if (!enabled) storage.updateHistory([]);
   }
 
-  function historyToggle(checked) {
-    storage.updateSetting("history", checked);
-
-    if (!checked) {
-      storage.updateHistory([]);
-    }
-  }
-
-  function handleResetHistory() {
+  function resetHistory() {
     storage.updateHistory([]);
-    clearedHistory = true;
-
-    if (timeoutId) clearTimeout(timeoutId);
-
-    timeoutId = setTimeout(() => {
-      clearedHistory = false;
-    }, 2000);
+    clearedHistory.trigger();
   }
 
-  function handleClearSiteData() {
-    clearSiteData();
-    clearedSiteData = true;
-
-    if (timeoutId) clearTimeout(timeoutId);
-
-    timeoutId = setTimeout(() => {
-      clearedSiteData = false;
-    }, 2000);
+  async function resetSiteData() {
+    await clearSiteData();
+    clearedSiteData.trigger();
   }
 </script>
 
-<svelte:window onpointerdown={handlePointerDown} onkeydown={handleKeydown} />
+<svelte:window
+  onpointerdown={handlePointerDown}
+  onkeydowncapture={handleKeydown}
+/>
+
+{#snippet heading(title, description)}
+  <div class="flex flex-col">
+    <span class="font-medium">{title}</span>
+    <span class="text-xs text-muted">{description}</span>
+  </div>
+{/snippet}
+
+{#snippet sectionToggle(id, label, icon)}
+  <button
+    type="button"
+    onclick={() => toggleSection(id)}
+    aria-expanded={openSection === id}
+    class="btn w-full justify-between px-2.5"
+  >
+    <span class="flex min-w-0 items-center gap-2.5">
+      {@render icon()}
+      <span class="truncate">{label}</span>
+    </span>
+    <ChevronDown
+      size="16"
+      class={[
+        "shrink-0 text-muted transition-transform duration-200",
+        openSection === id && "rotate-180",
+      ]}
+    />
+  </button>
+{/snippet}
+
+{#snippet toggleRow(title, description, checked, onchange)}
+  <label class="flex cursor-pointer items-center justify-between gap-4">
+    {@render heading(title, description)}
+    <Switch {checked} onchange={(e) => onchange(e.currentTarget.checked)} />
+  </label>
+{/snippet}
 
 <div
-  class="fixed top-4 right-4 z-20 flex flex-col items-end pointer-events-none"
+  class="pointer-events-none fixed top-4 right-4 z-20 flex flex-col items-end"
 >
   <button
     bind:this={buttonEl}
+    type="button"
     onclick={() => (open = !open)}
-    class={"pointer-events-auto h-9 px-2.5 text-sm rounded-full border border-input flex items-center cursor-pointer gap-1.5 transition-colors hover:bg-secondary " +
-      (open ? "bg-secondary" : "")}
+    aria-expanded={open}
+    aria-haspopup="dialog"
+    class={[
+      "pointer-events-auto flex h-9 items-center gap-1.5 rounded-full border border-input px-3 text-sm transition-colors hover:bg-secondary",
+      open && "bg-secondary",
+    ]}
   >
     <Settings
-      class={"transition-transform duration-300 " + (open ? "rotate-90" : "")}
+      class={["transition-transform duration-300", open && "rotate-90"]}
       size="16"
     />
     <span>Settings</span>
@@ -146,98 +173,79 @@
   {#if open}
     <div
       bind:this={dropdownEl}
+      role="dialog"
+      aria-label="Settings"
       in:fly={{ y: -10, duration: 200 }}
       out:fade={{ duration: 150 }}
-      class="pointer-events-auto mt-2 w-80 max-h-[calc(100dvh-4.5rem)] overflow-y-auto flex flex-col gap-4 bg-input/30 rounded-xl p-4 text-sm border border-border backdrop-blur-md"
+      class="pointer-events-auto mt-2 flex max-h-[calc(100dvh-4.5rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-5 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card/70 p-4 text-sm shadow-2xl shadow-black/30 backdrop-blur-xl"
     >
-      <div class="flex flex-col gap-2 shrink-0">
+      <section class="flex flex-col *:first:mb-2">
         <div class="flex items-center justify-between">
-          <div class="flex flex-col">
-            <span>Theme</span>
-            <span class="text-xs text-muted">Metallic appearance</span>
-          </div>
-          <span class="text-xs">{storage.theme}</span>
+          {@render heading("Theme", "Metallic appearance")}
+          <span class="text-xs text-muted">{storage.theme}</span>
         </div>
         <div class="grid grid-cols-4 gap-1.5">
-          {#each themes as theme}
+          {#each themes as theme (theme.name)}
             <button
+              type="button"
               onclick={() => storage.updateTheme(theme.name)}
-              data-active={storage.theme === theme.name}
+              aria-pressed={storage.theme === theme.name}
+              aria-label={theme.name}
               title={theme.name}
-              class="h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors border border-input hover:bg-input/30 data-[active=true]:bg-input/30"
+              class="btn aria-pressed:bg-input/60"
             >
               <span
-                class="size-4 rounded-full border border-input"
-                style="background-color: {theme.color}"
+                data-theme={theme.name}
+                class="size-4 rounded-full bg-primary"
               ></span>
             </button>
           {/each}
         </div>
-      </div>
+      </section>
 
-      <div class="flex flex-col shrink-0">
-        <div class="flex flex-col mb-2">
-          <span>Tab Mask</span>
-          <span class="text-xs text-muted">Disguise tab title and favicon</span>
-        </div>
-        <button
-          onclick={() => toggleSection("cloak")}
-          class="w-full h-8 shrink-0 px-3 rounded-lg bg-input/30 border border-input flex items-center justify-between cursor-pointer"
-        >
-          <div class="flex items-center gap-2.5 overflow-hidden">
-            {#if storage.settings.maskIcon}
-              {#key storage.settings.maskIcon}
-                <img
-                  src={storage.settings.maskIcon}
-                  alt="Cloak Icon"
-                  class="size-4 rounded-sm object-contain shrink-0"
-                  onerror={(e) => {
-                    e.currentTarget.classList.add("hidden");
-                    e.currentTarget.nextElementSibling.classList.remove(
-                      "hidden",
-                    );
-                  }}
-                />
-                <div class="hidden">
-                  <Globe size="16" class="text-muted shrink-0" />
-                </div>
-              {/key}
-            {:else if storage.settings.maskTitle}
-              <Globe size="16" class="text-muted shrink-0" />
-            {:else}
-              <Ban size="16" class="text-muted shrink-0" />
-            {/if}
-            <span class="truncate">{storage.settings.maskTitle || "None"}</span>
-          </div>
-          <ChevronDown
-            size="16"
-            class={"text-muted shrink-0 transition-transform duration-200 " +
-              (openSection === "cloak" ? "rotate-180" : "")}
-          />
-        </button>
+      <section class="flex flex-col *:first:mb-2">
+        {@render heading("Tab Mask", "Disguise tab title and favicon")}
+        {#snippet maskIcon()}
+          {#if storage.settings.maskIcon && !maskIconFailed}
+            <img
+              src={storage.settings.maskIcon}
+              alt=""
+              class="size-4 shrink-0 rounded-sm object-contain"
+              onerror={() => (maskIconFailed = true)}
+            />
+          {:else if storage.settings.maskTitle || storage.settings.maskIcon}
+            <Globe size="16" class="shrink-0 text-muted" />
+          {:else}
+            <Ban size="16" class="shrink-0 text-muted" />
+          {/if}
+        {/snippet}
+        {@render sectionToggle(
+          "cloak",
+          storage.settings.maskTitle || "None",
+          maskIcon,
+        )}
         {#if openSection === "cloak"}
-          <div
-            transition:slide={{ duration: 200 }}
-            class="overflow-hidden shrink-0"
-          >
+          <div transition:slide={{ duration: 200 }} class="overflow-hidden">
             <div class="flex flex-col gap-2 pt-2">
-              <div class="grid grid-cols-4 gap-1.5">
+              <div class="grid grid-cols-3 gap-1.5">
                 <button
+                  type="button"
                   onclick={() => setMask("", "")}
-                  data-active={!storage.settings.maskTitle &&
+                  aria-pressed={!storage.settings.maskTitle &&
                     !storage.settings.maskIcon}
-                  title="No Mask"
-                  class="h-8 rounded-lg border border-input flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary data-[active=true]:bg-input/30"
+                  title="No mask"
+                  class="btn aria-pressed:bg-input/60"
                 >
                   <Ban size="16" class="text-muted" />
                 </button>
-                {#each masks as mask}
+                {#each masks as mask (mask.title)}
                   <button
+                    type="button"
                     onclick={() => setMask(mask.title, mask.icon)}
-                    data-active={storage.settings.maskTitle === mask.title &&
+                    aria-pressed={storage.settings.maskTitle === mask.title &&
                       storage.settings.maskIcon === mask.icon}
                     title={mask.title}
-                    class="h-8 rounded-lg border border-input flex items-center justify-center cursor-pointer transition-colors hover:bg-secondary data-[active=true]:bg-secondary"
+                    class="btn aria-pressed:bg-input/60"
                   >
                     <img
                       src={mask.icon}
@@ -252,71 +260,57 @@
                   type="text"
                   value={storage.settings.maskTitle}
                   oninput={(e) =>
-                    storage.updateSetting("maskTitle", e.target.value)}
+                    storage.updateSetting("maskTitle", e.currentTarget.value)}
+                  aria-label="Mask title"
                   placeholder="Title"
-                  class="w-1/2 h-8 px-2.5 rounded-lg bg-input/30 border border-input outline-none placeholder:text-muted"
+                  class="field flex-1"
                 />
                 <input
-                  type="text"
+                  type="url"
                   value={storage.settings.maskIcon}
                   oninput={(e) =>
-                    storage.updateSetting("maskIcon", e.target.value)}
+                    storage.updateSetting("maskIcon", e.currentTarget.value)}
+                  aria-label="Mask icon URL"
                   placeholder="Icon URL"
-                  class="w-1/2 h-8 px-2.5 rounded-lg bg-input/30 border border-input outline-none placeholder:text-muted"
+                  class="field flex-1"
                 />
               </div>
             </div>
           </div>
         {/if}
-      </div>
+      </section>
 
-      <div class="flex flex-col shrink-0">
-        <div class="flex flex-col mb-2">
-          <span>Search Engine</span>
-          <span class="text-xs text-muted">Default search provider</span>
-        </div>
-        <button
-          onclick={() => toggleSection("search")}
-          class="w-full h-8 shrink-0 px-2.5 rounded-lg bg-input/30 border border-input flex items-center justify-between cursor-pointer"
-        >
-          <div class="flex items-center gap-2.5">
-            {#if activePreset}
-              <img
-                src={activePreset.icon}
-                alt={activePreset.name}
-                class="size-4 rounded-sm object-contain"
-              />
-            {:else}
-              <Search size="16" class="text-muted" />
-            {/if}
-            <span>
-              {activePreset
-                ? activePreset.name
-                : storage.settings.searchEngine
-                  ? "Custom"
-                  : "None"}
-            </span>
-          </div>
-          <ChevronDown
-            size="16"
-            class={"text-muted transition-transform duration-200 " +
-              (openSection === "search" ? "rotate-180" : "")}
-          />
-        </button>
+      <section class="flex flex-col *:first:mb-2">
+        {@render heading("Search Engine", "Default search provider")}
+        {#snippet engineIcon()}
+          {#if activePreset}
+            <img
+              src={activePreset.icon}
+              alt=""
+              class="size-4 rounded-sm object-contain"
+            />
+          {:else}
+            <Search size="16" class="text-muted" />
+          {/if}
+        {/snippet}
+        {@render sectionToggle(
+          "search",
+          activePreset?.name ??
+            (storage.settings.searchEngine ? "Custom" : "None"),
+          engineIcon,
+        )}
         {#if openSection === "search"}
-          <div
-            transition:slide={{ duration: 200 }}
-            class="overflow-hidden shrink-0"
-          >
+          <div transition:slide={{ duration: 200 }} class="overflow-hidden">
             <div class="flex flex-col gap-2 pt-2">
               <div class="grid grid-cols-5 gap-1.5">
-                {#each searchPresets as engine}
+                {#each searchPresets as engine (engine.name)}
                   <button
+                    type="button"
                     onclick={() =>
                       storage.updateSetting("searchEngine", engine.url)}
+                    aria-pressed={storage.settings.searchEngine === engine.url}
                     title={engine.name}
-                    data-active={storage.settings.searchEngine === engine.url}
-                    class="h-8 rounded-lg border border-input flex items-center justify-center cursor-pointer transition-colors hover:bg-input/30 data-[active=true]:bg-input/30"
+                    class="btn aria-pressed:bg-input/60"
                   >
                     <img
                       src={engine.icon}
@@ -328,196 +322,133 @@
               </div>
               <input
                 type="text"
-                bind:value={storage.settings.searchEngine}
+                value={storage.settings.searchEngine}
                 oninput={(e) =>
-                  storage.updateSetting("searchEngine", e.target.value)}
-                placeholder="Search engine URL with %s as query"
-                class="w-full h-8 px-2.5 rounded-lg bg-input/30 border border-input outline-none placeholder:text-muted"
+                  storage.updateSetting("searchEngine", e.currentTarget.value)}
+                aria-label="Custom search engine URL"
+                placeholder="Search URL with %s as the query"
+                spellcheck="false"
+                class="field w-full"
               />
             </div>
           </div>
         {/if}
-      </div>
+      </section>
 
-      <div class="flex flex-col gap-2 shrink-0">
-        <div class="flex flex-col">
-          <span>Panic Key</span>
-          <span class="text-xs text-muted">
-            Emergency keybind & redirect URL
-          </span>
-        </div>
+      <section class="flex flex-col *:first:mb-2">
+        {@render heading("Panic Key", "Emergency keybind and redirect URL")}
         <div class="flex gap-1.5">
           <button
+            type="button"
             onclick={() => (recordingKey = !recordingKey)}
-            class="w-24 h-8 px-2.5 rounded-lg border border-input flex items-center justify-center cursor-pointer shrink-0 outline-0 bg-input/30"
+            aria-pressed={recordingKey}
+            class="btn w-24 aria-pressed:border-primary aria-pressed:text-primary"
           >
             {#if recordingKey}
-              Press key...
-            {:else if storage.settings.panicKey}
-              {storage.settings.panicKey === " "
-                ? "Space"
-                : storage.settings.panicKey}
+              Press a key
             {:else}
-              Set Key
+              <span class="truncate">{panicKeyLabel || "Set key"}</span>
             {/if}
           </button>
           <input
             type="text"
-            bind:value={storage.settings.panicURL}
-            oninput={(e) => storage.updateSetting("panicURL", e.target.value)}
+            value={storage.settings.panicURL}
+            oninput={(e) =>
+              storage.updateSetting("panicURL", e.currentTarget.value)}
+            aria-label="Panic URL"
             placeholder="Panic URL"
-            class="flex-1 h-8 px-2.5 rounded-lg bg-input/30 border border-input outline-none placeholder:text-muted"
+            spellcheck="false"
+            class="field flex-1"
           />
         </div>
-      </div>
+      </section>
 
-      <div class="flex flex-col gap-2 shrink-0">
-        <div class="flex flex-col">
-          <span>Transport & Wisp</span>
-          <span class="text-xs text-muted">Transport backend and Wisp URL</span>
-        </div>
+      <section class="flex flex-col *:first:mb-2">
+        {@render heading("Transport & Wisp", "Transport backend and Wisp URL")}
         <div class="flex gap-1.5">
           <div
-            class="flex bg-input/30 border border-input rounded-lg h-8 p-1 shrink-0"
+            role="radiogroup"
+            aria-label="Transport"
+            class="flex h-8 shrink-0 gap-0.5 rounded-lg border border-input bg-input/30 p-0.75"
           >
-            <button
-              onclick={() => (
-                (transport = "epoxy"),
-                storage.updateSetting("transport", "epoxy")
-              )}
-              class={"px-2 rounded-md transition-colors cursor-pointer " +
-                (transport === "epoxy" ? "bg-input" : "")}
-            >
-              Epoxy
-            </button>
-            <button
-              onclick={() => (
-                (transport = "libcurl"),
-                storage.updateSetting("transport", transport)
-              )}
-              class={"px-2 rounded-md transition-colors cursor-pointer " +
-                (transport === "libcurl" ? "bg-input" : "")}
-            >
-              Libcurl
-            </button>
+            {#each transports as option (option.id)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={transport === option.id}
+                onclick={() => setTransport(option.id)}
+                class="rounded-md px-2 transition-colors hover:bg-input/40 aria-checked:bg-input"
+              >
+                {option.label}
+              </button>
+            {/each}
           </div>
           <input
             type="text"
             value={wisp === defaultWisp ? "" : wisp}
             oninput={(e) => {
-              wisp = e.target.value || defaultWisp;
+              wisp = e.currentTarget.value || defaultWisp;
               storage.updateSetting("wisp", wisp);
             }}
+            aria-label="Wisp URL"
             placeholder={defaultWisp}
-            class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-input/30 border border-input outline-none placeholder:text-muted"
+            spellcheck="false"
+            class="field flex-1"
           />
         </div>
-      </div>
+      </section>
 
-      <div class="flex flex-col shrink-0">
-        <div class="flex flex-col mb-2">
-          <span>Privacy</span>
-          <span class="text-xs text-muted">Advanced privacy options</span>
-        </div>
-        <button
-          onclick={() => toggleSection("advanced")}
-          class="w-full h-8 shrink-0 px-2.5 rounded-lg bg-input/30 border border-input flex items-center justify-between cursor-pointer"
-        >
-          <div class="flex items-center gap-2.5">
-            <ShieldCheck size="16" class="text-muted" />
-            <div class="flex items-center gap-2.5">Privacy Settings</div>
-          </div>
-          <ChevronDown
-            size="16"
-            class={"text-muted transition-transform duration-200 " +
-              (openSection === "advanced" ? "rotate-180" : "")}
-          />
-        </button>
+      <section class="flex flex-col *:first:mb-2">
+        {@render heading("Privacy", "Advanced privacy options")}
+        {#snippet shieldIcon()}
+          <ShieldCheck size="16" class="text-muted" />
+        {/snippet}
+        {@render sectionToggle("advanced", "Privacy Settings", shieldIcon)}
         {#if openSection === "advanced"}
-          <div
-            transition:slide={{ duration: 200 }}
-            class="overflow-hidden shrink-0"
-          >
-            <div class="flex flex-col gap-2 pt-2">
-              <div class="flex items-center justify-between gap-4 shrink-0">
-                <div class="flex flex-col">
-                  <span>Adblock</span>
-                  <span class="text-xs text-muted">
-                    Block known dangerous hosts
-                  </span>
-                </div>
-                <Switch
-                  aria-label="Adblock"
-                  checked={storage.settings.adblock}
-                  onchange={(e) =>
-                    storage.updateSetting("adblock", e.target.checked)}
-                />
-              </div>
-              <div class="flex items-center justify-between gap-4 shrink-0">
-                <div class="flex flex-col">
-                  <span>Cache Sites</span>
-                  <span class="text-xs text-muted">
-                    Cache website data to the browser
-                  </span>
-                </div>
-                <Switch
-                  aria-label="Cache"
-                  checked={storage.settings.cache}
-                  onchange={(e) =>
-                    storage.updateSetting("cache", e.target.checked)}
-                />
-              </div>
-              <div class="flex items-center justify-between gap-4 shrink-0">
-                <div class="flex flex-col">
-                  <span>History</span>
-                  <span class="text-xs text-muted">
-                    Save search history in browser
-                  </span>
-                </div>
-                <Switch
-                  aria-label="History"
-                  checked={storage.settings.history}
-                  onchange={(e) => historyToggle(e.target.checked)}
-                />
-              </div>
-              <div class="flex items-center justify-between gap-4 shrink-0">
-                <div class="flex flex-col">
-                  <span>about:blank Cloak</span>
-                  <span class="text-xs text-muted">
-                    Open in an about:blank window
-                  </span>
-                </div>
-                <button
-                  onclick={aboutBlankCloak}
-                  class="h-8 px-2.5 rounded-lg border border-input flex items-center justify-center cursor-pointer shrink-0 outline-0 bg-input/30"
-                >
+          <div transition:slide={{ duration: 200 }} class="overflow-hidden">
+            <div class="flex flex-col gap-3 pt-3">
+              {@render toggleRow(
+                "Adblock",
+                "Block known dangerous hosts",
+                storage.settings.adblock,
+                (checked) => storage.updateSetting("adblock", checked),
+              )}
+              {@render toggleRow(
+                "Cache Sites",
+                "Cache website data to the browser",
+                storage.settings.cache,
+                (checked) => storage.updateSetting("cache", checked),
+              )}
+              {@render toggleRow(
+                "History",
+                "Save search history in browser",
+                storage.settings.history,
+                toggleHistory,
+              )}
+              <div class="flex items-center justify-between gap-4">
+                {@render heading(
+                  "about:blank Cloak",
+                  "Open in an about:blank window",
+                )}
+                <button type="button" onclick={openAboutBlankCloak} class="btn">
                   Open
                 </button>
               </div>
-              <div class="flex items-center justify-between gap-4 shrink-0">
-                <div class="flex flex-col">
-                  <span>Clear Data</span>
-                  <span class="text-xs text-muted">Delete stored data</span>
-                </div>
-                <div class="flex gap-1.5">
-                  <button
-                    onclick={handleResetHistory}
-                    class="w-[68.3203px] h-8 px-2.5 rounded-lg border border-input flex items-center justify-center cursor-pointer shrink-0 outline-0 bg-input/30"
-                  >
-                    {#if clearedHistory}
+              <div class="flex flex-col gap-2">
+                {@render heading("Clear Data", "Delete stored data")}
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" onclick={resetHistory} class="btn">
+                    {#if clearedHistory.active}
                       <Check size="15" />
                     {:else}
-                      <span>History</span>
+                      History
                     {/if}
                   </button>
-                  <button
-                    onclick={handleClearSiteData}
-                    class="w-[80.6562px] h-8 px-2.5 rounded-lg border border-input flex items-center justify-center cursor-pointer shrink-0 outline-0 bg-input/30"
-                  >
-                    {#if clearedSiteData}
+                  <button type="button" onclick={resetSiteData} class="btn">
+                    {#if clearedSiteData.active}
                       <Check size="15" />
                     {:else}
-                      <span>Site Data</span>
+                      Site Data
                     {/if}
                   </button>
                 </div>
@@ -525,7 +456,7 @@
             </div>
           </div>
         {/if}
-      </div>
+      </section>
     </div>
   {/if}
 </div>

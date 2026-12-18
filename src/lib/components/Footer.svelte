@@ -1,26 +1,45 @@
 <script>
-  import { links } from "#lib/links";
-  import { SiDiscord, SiGithub } from "@icons-pack/svelte-simple-icons";
+  import SiDiscord from "@icons-pack/svelte-simple-icons/icons/SiDiscord";
+  import SiGithub from "@icons-pack/svelte-simple-icons/icons/SiGithub";
+  import { links } from "#lib/links.js";
+
+  const year = new Date().getFullYear();
 </script>
 
 <footer
-  class="footer pb-4 px-4 mt-auto flex gap-4 justify-between pt-16 text-sm"
+  class="mt-auto flex flex-col-reverse items-center gap-3 px-4 pt-16 pb-4 text-sm sm:flex-row sm:justify-between"
 >
-  <div class="flex items-center gap-2">
-    <p>Metallic {new Date().getFullYear()}</p>
-  </div>
+  <p class="text-muted sm:text-foreground">Metallic {year}</p>
 
-  <div class="flex items-center gap-4">
-    <a class="text-muted hover:underline" href={"mailto:" + links.email}
-      >Contact</a
+  <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+    <a
+      class="text-muted transition-colors hover:text-foreground"
+      href="mailto:{links.email}"
     >
-    <a class="text-muted hover:underline" href="/terms">Terms of Service</a>
-    <a class="text-muted hover:underline" href="/privacy">Privacy Policy</a>
-    <div class="flex items-center gap-6 mx-2">
-      <a class="text-muted hover:underline" href={links.github}>
-        <SiGithub title="Github" size="16" />
+      Contact
+    </a>
+    <a class="text-muted transition-colors hover:text-foreground" href="/terms">
+      Terms of Service
+    </a>
+    <a
+      class="text-muted transition-colors hover:text-foreground"
+      href="/privacy"
+    >
+      Privacy Policy
+    </a>
+    <div class="flex items-center gap-4 sm:ml-2">
+      <a
+        class="text-muted transition-colors hover:text-foreground"
+        href={links.github}
+        aria-label="GitHub"
+      >
+        <SiGithub title="GitHub" size="16" />
       </a>
-      <a class="text-muted hover:underline" href={links.discord}>
+      <a
+        class="text-muted transition-colors hover:text-foreground"
+        href={links.discord}
+        aria-label="Discord"
+      >
         <SiDiscord title="Discord" size="16" />
       </a>
     </div>

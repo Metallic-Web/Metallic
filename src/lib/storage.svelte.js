@@ -1,23 +1,33 @@
 import defaultApps from "#lib/assets/apps.js";
+import themes from "#lib/assets/themes.js";
+import { defaultWisp } from "#lib/utils.js";
 import searchEngines from "chemicaljs/searchEngines";
 
-function normalizeApps(list) {
-  return list.map((app) => ({
-    ...app,
-    id: app.id || crypto.randomUUID(),
-  }));
+export const MAX_APPS = 12;
+const MAX_HISTORY = 100;
+
+function withIds(list) {
+  return list.map((app) => ({ ...app, id: app.id || crypto.randomUUID() }));
+}
+
+function readJSON(key) {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
 }
 
 class StorageManager {
   isLoaded = $state(false);
-  theme = $state("Metallic");
+  theme = $state(themes[0].name);
   history = $state([]);
-  apps = $state(normalizeApps(defaultApps));
+  apps = $state(withIds(defaultApps));
   settings = $state({
     transport: "epoxy",
-    wisp: import.meta.env.VITE_WISP_URL
-      ? import.meta.env.VITE_WISP_URL.replace("{host}", location.hostname)
-      : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/wisp/`,
+    wisp: defaultWisp,
     maskTitle: "",
     maskIcon: "",
     searchEngine: searchEngines.google,
@@ -29,75 +39,70 @@ class StorageManager {
   });
 
   constructor() {
-    if (typeof BroadcastChannel !== "undefined") {
-      this.channel = new BroadcastChannel("storage-sync");
-      this.channel.onmessage = ({ data }) => {
-        if (data.type === "updateTheme") this.updateTheme(data.theme, false);
-        if (data.type === "updateSetting")
-          this.updateSetting(data.key, data.value, false);
-        if (data.type === "updateHistory")
-          this.updateHistory(data.history, false);
-        if (data.type === "updateApps") this.updateApps(data.apps, false);
-      };
-    }
+    if (typeof BroadcastChannel === "undefined") return;
+
+    this.channel = new BroadcastChannel("storage-sync");
+    this.channel.onmessage = ({ data }) => {
+      switch (data.type) {
+        case "updateTheme":
+          return this.updateTheme(data.theme, false);
+        case "updateSetting":
+          return this.updateSetting(data.key, data.value, false);
+        case "updateHistory":
+          return this.updateHistory(data.history, false);
+        case "updateApps":
+          return this.updateApps(data.apps, false);
+      }
+    };
   }
 
   loadStorage() {
-    const storedTheme = localStorage.getItem("theme");
-    const storedSettings = localStorage.getItem("settings");
-    const storedHistory = localStorage.getItem("history");
-    const storedApps = localStorage.getItem("apps");
-
-    if (storedTheme) this.theme = storedTheme.replace(/['"]+/g, "");
+    const theme = localStorage.getItem("theme")?.replace(/['"]+/g, "");
+    if (themes.some((t) => t.name === theme)) this.theme = theme;
     document.documentElement.dataset.theme = this.theme;
 
-    if (storedSettings) {
-      try {
-        this.settings = { ...this.settings, ...JSON.parse(storedSettings) };
-      } catch {}
+    const settings = readJSON("settings");
+    if (settings && typeof settings === "object") {
+      this.settings = { ...this.settings, ...settings };
     }
 
-    if (storedHistory) {
-      try {
-        this.history = JSON.parse(storedHistory);
-      } catch {}
-    }
+    const history = readJSON("history");
+    if (Array.isArray(history)) this.history = history.slice(0, MAX_HISTORY);
 
-    if (storedApps) {
-      try {
-        this.apps = normalizeApps(JSON.parse(storedApps));
-      } catch {}
-    }
+    const apps = readJSON("apps");
+    if (Array.isArray(apps)) this.apps = withIds(apps);
 
     this.isLoaded = true;
   }
 
-  executeThemeSwap(theme, share) {
+  #share(message) {
+    this.channel?.postMessage(message);
+  }
+
+  #applyTheme(theme, share) {
     this.theme = theme;
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
-    if (share) this.channel?.postMessage({ type: "updateTheme", theme });
+    if (share) this.#share({ type: "updateTheme", theme });
   }
 
   updateTheme(theme, share = true) {
-    if (!document.startViewTransition) {
-      this.executeThemeSwap(theme, share);
-      return;
-    }
-    document.startViewTransition(() => this.executeThemeSwap(theme, share));
+    if (theme === this.theme) return;
+    if (!document.startViewTransition) return this.#applyTheme(theme, share);
+    document.startViewTransition(() => this.#applyTheme(theme, share));
   }
 
   updateSetting(key, value, share = true) {
     this.settings = { ...this.settings, [key]: value };
     localStorage.setItem("settings", JSON.stringify(this.settings));
-    if (share) this.channel?.postMessage({ type: "updateSetting", key, value });
+    if (share) this.#share({ type: "updateSetting", key, value });
   }
 
   updateHistory(history, share = true) {
-    this.history = history;
+    this.history = history.slice(0, MAX_HISTORY);
     localStorage.setItem("history", JSON.stringify(this.history));
     if (share) {
-      this.channel?.postMessage({
+      this.#share({
         type: "updateHistory",
         history: $state.snapshot(this.history),
       });
@@ -105,16 +110,13 @@ class StorageManager {
   }
 
   addHistory(item) {
-    if (!this.settings.history) {
-      return;
-    }
-
     const trimmed = item?.trim();
-    if (!trimmed) return;
-    const filtered = this.history.filter(
-      (h) => h.toLowerCase() !== trimmed.toLowerCase(),
-    );
-    this.updateHistory([trimmed, ...filtered]);
+    if (!this.settings.history || !trimmed) return;
+    const lower = trimmed.toLowerCase();
+    this.updateHistory([
+      trimmed,
+      ...this.history.filter((h) => h.toLowerCase() !== lower),
+    ]);
   }
 
   removeHistory(item) {
@@ -122,26 +124,27 @@ class StorageManager {
   }
 
   isInHistory(str) {
-    if (!str) return false;
-    const target = str.trim().toLowerCase();
-    return this.history.some((h) => h.toLowerCase() === target);
+    const target = str?.trim().toLowerCase();
+    return !!target && this.history.some((h) => h.toLowerCase() === target);
+  }
+
+  get canAddApp() {
+    return this.apps.length < MAX_APPS;
   }
 
   updateApps(apps, share = true) {
     this.apps = apps;
     localStorage.setItem("apps", JSON.stringify(this.apps));
     if (share) {
-      this.channel?.postMessage({
-        type: "updateApps",
-        apps: $state.snapshot(this.apps),
-      });
+      this.#share({ type: "updateApps", apps: $state.snapshot(this.apps) });
     }
   }
 
   addApp(app) {
-    const newApp = { ...app, id: crypto.randomUUID() };
-    this.updateApps([...this.apps, newApp]);
-    return newApp.id;
+    if (!this.canAddApp) return null;
+    const id = crypto.randomUUID();
+    this.updateApps([...this.apps, { ...app, id }]);
+    return id;
   }
 
   editApp(id, changes) {

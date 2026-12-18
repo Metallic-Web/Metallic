@@ -12,7 +12,7 @@
 
 <button
   onclick={handleClick}
-  class="select-none flex items-center gap-2 rounded-md text-sm px-2 py-1.5 cursor-pointer transition-colors hover:bg-input/30"
+  class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors select-none hover:bg-input/30"
   {...restProps}
 >
   {@render children?.()}

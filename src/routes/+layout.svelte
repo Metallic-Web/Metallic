@@ -1,8 +1,9 @@
 <script>
   import Footer from "#lib/components/Footer.svelte";
+  import GlobalAds from "#lib/components/GlobalAds.svelte";
   import Nav from "#lib/components/Nav.svelte";
   import Panic from "#lib/components/Panic.svelte";
-  import { storage } from "#lib/storage.svelte";
+  import { storage } from "#lib/storage.svelte.js";
 
   import "./layout.css";
 
@@ -10,6 +11,8 @@
 
   storage.loadStorage();
 </script>
+
+<GlobalAds />
 
 {#if storage.isLoaded}
   <Panic />

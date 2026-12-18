@@ -75,10 +75,10 @@
   aria-label="Context Menu"
   inert={!ctx.isOpen}
   bind:this={menuEl}
-  class="fixed z-50 min-w-36 overflow-y-auto bg-input/30 backdrop-blur-md border border-input rounded-lg shadow-md p-1 flex flex-col
+  class="fixed z-50 flex min-w-36 flex-col overflow-y-auto rounded-lg border border-input bg-input/30 p-1 shadow-md backdrop-blur-md
          {ctx.isOpen
-    ? 'opacity-100 pointer-events-auto'
-    : 'opacity-0 pointer-events-none'}"
+    ? 'pointer-events-auto opacity-100'
+    : 'pointer-events-none opacity-0'}"
   style="top: {ctx.y}px; left: {ctx.x}px;"
   oncontextmenu={(e) => e.preventDefault()}
   tabindex="-1"

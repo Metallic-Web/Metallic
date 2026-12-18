@@ -3,9 +3,11 @@
   import ContextMenuContent from "#lib/components/ui/ContextMenuContent.svelte";
   import ContextMenuItem from "#lib/components/ui/ContextMenuItem.svelte";
   import ContextMenuTrigger from "#lib/components/ui/ContextMenuTrigger.svelte";
-  import { storage } from "#lib/storage.svelte.js";
+  import { MAX_APPS, storage } from "#lib/storage.svelte.js";
   import { fetchIcon } from "#lib/utils.js";
-  import { Pencil as Edit, Globe, Trash2 } from "@lucide/svelte";
+  import Edit from "@lucide/svelte/icons/pencil";
+  import Globe from "@lucide/svelte/icons/globe";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { flip } from "svelte/animate";
   import { cubicOut } from "svelte/easing";
 
@@ -35,25 +37,20 @@
 
   function getSlotIndex(clientX, clientY) {
     if (!rowEl) return -1;
-    const total = Math.min(storage.apps.length, 12);
-    if (!total) return -1;
-
-    const rect = rowEl.getBoundingClientRect();
-    const cardW = 96;
-    const cardH = 122;
-    const gap = 16;
-    const cols = 6;
-
-    const row = total > cols && clientY >= rect.top + cardH + gap / 2 ? 1 : 0;
-    const col = Math.max(
-      0,
-      Math.min(
-        cols - 1,
-        Math.floor((clientX - rect.left + gap / 2) / (cardW + gap)),
-      ),
-    );
-
-    return Math.min(total - 1, row * cols + col);
+    let closest = -1;
+    let closestDistance = Infinity;
+    [...rowEl.children].forEach((el, i) => {
+      const rect = el.getBoundingClientRect();
+      const distance = Math.hypot(
+        clientX - (rect.left + rect.width / 2),
+        clientY - (rect.top + rect.height / 2),
+      );
+      if (distance < closestDistance) {
+        closest = i;
+        closestDistance = distance;
+      }
+    });
+    return closest;
   }
 
   function handlePointerDown(e, id) {
@@ -102,20 +99,19 @@
 <svelte:body class:cursor-grabbing={isDragging} />
 
 <div
-  class="absolute top-full inset-x-0 pt-15 z-10 flex justify-center pointer-events-none"
+  class="pointer-events-none absolute inset-x-0 top-full z-10 flex justify-center pt-15"
 >
   <div
     bind:this={rowEl}
-    class="flex flex-wrap gap-4 w-max max-w-164 pointer-events-auto select-none"
+    class="pointer-events-auto flex max-w-[min(41rem,calc(100vw-2rem))] flex-wrap justify-center gap-3 select-none sm:gap-4"
   >
-    {#each storage.apps.slice(0, 12) as app, i (app.id)}
+    {#each storage.apps.slice(0, MAX_APPS) as app, i (app.id)}
       <div
         role="group"
         animate:flip={{ duration: 250, easing: cubicOut }}
         out:appOut|global
         onpointerdown={(e) => handlePointerDown(e, app.id)}
-        class={"w-24 shrink-0 relative " +
-          (draggingId === app.id ? "z-30" : "")}
+        class={["relative w-24 shrink-0", draggingId === app.id && "z-30"]}
       >
         <ContextMenu>
           <ContextMenuTrigger>
@@ -123,11 +119,13 @@
               <button
                 type="button"
                 onclick={() => !isDragging && onopenapp?.(app.url)}
-                class={"w-24 flex flex-col gap-2 bg-input/30 rounded-lg p-2 text-sm border border-border transition-colors " +
-                  (isDragging ? "cursor-grabbing" : "cursor-pointer")}
+                class={[
+                  "group flex w-24 flex-col gap-2 rounded-xl border border-border bg-input/20 p-2 text-sm transition-colors hover:border-input hover:bg-input/35",
+                  isDragging ? "cursor-grabbing" : "cursor-pointer",
+                ]}
               >
                 <div
-                  class="aspect-square w-full bg-secondary rounded-sm flex items-center justify-center"
+                  class="flex aspect-square w-full items-center justify-center rounded-lg bg-background/60 transition-transform duration-200 group-hover:scale-[1.03]"
                 >
                   {#if app.icon}
                     <img
@@ -136,10 +134,10 @@
                       loading="lazy"
                       alt={app.name}
                       onerror={() => storage.editApp(app.id, { icon: "" })}
-                      class="size-6 rounded-sm object-contain pointer-events-none"
+                      class="pointer-events-none size-7 rounded-sm object-contain"
                     />
                   {:else}
-                    <Globe />
+                    <Globe class="text-muted" />
                   {/if}
                 </div>
                 <div class="w-full truncate text-center">{app.name}</div>

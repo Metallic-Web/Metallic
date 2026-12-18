@@ -1,28 +1,25 @@
 <script>
-  let { class: className = "", children, ...rest } = $props();
+  let { class: className = "", ...rest } = $props();
+
+  const maskId = `logo-mask-${Math.random().toString(36).slice(2)}`;
 </script>
 
 <svg
-  class={className}
   {...rest}
-  version="1.1"
+  class={className}
   xmlns="http://www.w3.org/2000/svg"
-  xmlns:xlink="http://www.w3.org/1999/xlink"
   viewBox="0 0 24 24"
+  aria-hidden="true"
 >
   <defs>
-    <mask id="mask">
-      <rect width="1772.308" height="913.792" fill="white" x="-1.846" y="-1.845"
-      ></rect>
-      <path
-        fill="black"
-        d="M 12 6 C 8.682 6 6 8.682 6 12 C 6 15.318 8.682 18 12 18 C 15.318 18 18 15.318 18 12 C 18 8.682 15.318 6 12 6 Z"
-      ></path>
+    <mask id={maskId}>
+      <rect width="24" height="24" fill="white" />
+      <circle cx="12" cy="12" r="6" fill="black" />
     </mask>
   </defs>
   <polygon
-    mask="url(#mask)"
+    mask="url(#{maskId})"
     fill="var(--theme-primary)"
     points="18 1.616 6 1.616 0 12 6 22.384 18 22.384 24 12"
-  ></polygon>
+  />
 </svg>

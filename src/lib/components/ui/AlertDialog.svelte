@@ -5,6 +5,14 @@
 
   let dialogElement = $state(null);
 
+  export function open() {
+    dialogElement?.showModal();
+  }
+
+  export function close() {
+    dialogElement?.close();
+  }
+
   setContext("AlertDialog", {
     get dialogElement() {
       return dialogElement;
@@ -12,12 +20,8 @@
     set dialogElement(el) {
       dialogElement = el;
     },
-    open() {
-      dialogElement?.showModal();
-    },
-    close() {
-      dialogElement?.close();
-    },
+    open,
+    close,
   });
 </script>
 

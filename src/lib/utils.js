@@ -1,22 +1,24 @@
 export function randomLetter(not) {
-  const random = String.fromCharCode(
-    (!Math.round(Math.random()) ? 65 : 97) + Math.floor(Math.random() * 26),
-  );
-
-  if (random !== not) {
-    return random;
-  } else {
-    return randomLetter(not);
-  }
+  let letter;
+  do {
+    const base = Math.random() < 0.5 ? 65 : 97;
+    letter = String.fromCharCode(base + Math.floor(Math.random() * 26));
+  } while (letter === not);
+  return letter;
 }
 
 export const hiddenClass = randomLetter();
 
+export const defaultWisp = import.meta.env.VITE_WISP_URL
+  ? import.meta.env.VITE_WISP_URL.replace("{host}", location.hostname)
+  : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/wisp/`;
+
 export function isUrl(str = "") {
   const s = str.trim();
-  if (!s || s.includes(" ")) return false;
+  if (!s || /\s/.test(s)) return false;
   return (
-    /^(https?:\/\/)/i.test(s) || /^[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(s)
+    /^https?:\/\//i.test(s) ||
+    /^([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#].*)?$/i.test(s)
   );
 }
 
@@ -26,100 +28,126 @@ export function normalizeUrl(url = "") {
   return /^https?:\/\//i.test(s) ? s : `https://${s}`;
 }
 
+function isTypingTarget(target) {
+  if (!target) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable
+  );
+}
+
+export function handlePanicKey(e, settings) {
+  if (
+    !settings.panicKey ||
+    !settings.panicURL ||
+    e.key !== settings.panicKey ||
+    isTypingTarget(e.target)
+  ) {
+    return;
+  }
+  window.location.replace(normalizeUrl(settings.panicURL));
+}
+
+export function openAboutBlankCloak() {
+  const win = window.open("about:blank", "_blank");
+  if (!win) return;
+
+  const doc = win.document;
+  const iframe = doc.createElement("iframe");
+  iframe.src = window.location.href;
+  iframe.style.cssText =
+    "position:fixed;inset:0;width:100%;height:100%;border:none";
+  doc.body.style.margin = "0";
+  doc.body.append(iframe);
+
+  window.location.replace("about:blank");
+}
+
+async function findIconHref(chemical, url) {
+  const fallback = new URL("/favicon.ico", url).href;
+
+  try {
+    const res = await chemical.fetch(url);
+
+    if (res.ok) {
+      const doc = new DOMParser().parseFromString(
+        await res.text(),
+        "text/html",
+      );
+      const link =
+        doc.querySelector('link[rel*="apple-touch-icon"][href]') ||
+        doc.querySelector('link[rel*="icon"][href]');
+      return link ? new URL(link.getAttribute("href"), url).href : fallback;
+    }
+
+    const manifestUrl = new URL("/manifest.json", url).href;
+    const manifestRes = await chemical.fetch(manifestUrl);
+    if (manifestRes.ok) {
+      const { icons } = await manifestRes.json();
+      const src = icons?.at(-1)?.src;
+      if (src) return new URL(src, manifestUrl).href;
+    }
+  } catch {}
+
+  return fallback;
+}
+
 export async function fetchIcon(chemical, rawUrl) {
   if (!chemical || !rawUrl) return "";
 
   try {
     const url = normalizeUrl(rawUrl);
-    let href = new URL("/favicon.ico", url).href;
+    const icon = await chemical.createDataURL(
+      await findIconHref(chemical, url),
+    );
+    if (icon?.startsWith("data:image/")) return icon;
 
-    try {
-      const res = await chemical.fetch(url);
-
-      if (res.ok) {
-        const doc = new DOMParser().parseFromString(
-          await res.text(),
-          "text/html",
-        );
-        const link =
-          doc.querySelector('link[rel*="apple-touch-icon"][href]') ||
-          doc.querySelector('link[rel*="icon"][href]');
-
-        if (link) {
-          href = new URL(link.getAttribute("href"), url).href;
-        }
-      } else {
-        const manifestUrl = new URL("/manifest.json", url).href;
-        const manifestRes = await chemical.fetch(manifestUrl);
-        if (manifestRes.ok) {
-          const manifest = await manifestRes.json();
-          const iconPath = manifest.icons?.[manifest.icons.length - 1]?.src;
-          if (iconPath) href = new URL(iconPath, manifestUrl).href;
-        }
-      }
-    } catch {}
-
-    const dataUrl = await chemical.createDataURL(href);
-    if (dataUrl?.startsWith("data:image/")) {
-      return dataUrl;
-    }
-
-    const fallbackUrl = `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(url)}&size=64`;
-    const fallbackResFetch = await chemical.fetch(fallbackUrl);
-    const fallbackRes = await chemical.createDataURL(fallbackUrl);
-
-    if (fallbackRes && fallbackResFetch.status === 200) {
-      return fallbackRes;
-    }
-
-    return "";
+    const fallback = await chemical.createDataURL(
+      `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(url)}&size=64`,
+    );
+    return fallback?.startsWith("data:image/") ? fallback : "";
   } catch {
     return "";
   }
 }
 
-export function clearSiteData() {
-  const keysToPreserve = [
-    "apps",
-    "theme",
-    "settings",
-    "history",
-    "playobsidian.com@theme",
-    "playobsidian.com@libraryModeDismissed",
-    "playobsidian.com@settings",
-  ];
+const PRESERVED_KEYS = [
+  "apps",
+  "theme",
+  "settings",
+  "history",
+  "playobsidian.com@theme",
+  "playobsidian.com@libraryModeDismissed",
+  "playobsidian.com@settings",
+];
 
-  const preservedData = {};
-  keysToPreserve.forEach((key) => {
-    const value = localStorage.getItem(key);
-    if (value !== null) {
-      preservedData[key] = value;
-    }
-  });
+export async function clearSiteData() {
+  const preserved = PRESERVED_KEYS.map((key) => [
+    key,
+    localStorage.getItem(key),
+  ]).filter(([, value]) => value !== null);
 
   localStorage.clear();
-
-  Object.keys(preservedData).forEach((key) => {
-    localStorage.setItem(key, preservedData[key]);
-  });
-
+  for (const [key, value] of preserved) localStorage.setItem(key, value);
   sessionStorage.clear();
 
-  if (window.indexedDB && window.indexedDB.databases) {
-    window.indexedDB
-      .databases()
-      .then((databases) => {
-        databases.forEach((db) => {
-          window.indexedDB.deleteDatabase(db.name);
-        });
-      })
-      .catch((err) => console.error("Error clearing IndexedDB:", err));
+  for (const cookie of document.cookie.split(";")) {
+    const name = cookie.split("=")[0].trim();
+    if (!name) continue;
+    const expired = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+    document.cookie = expired;
+    document.cookie = `${expired};domain=${location.hostname}`;
   }
 
-  document.cookie.split(";").forEach((cookie) => {
-    const eqPos = cookie.indexOf("=");
-    const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
-    document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
-    document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=${window.location.hostname}`;
-  });
+  try {
+    const databases = (await indexedDB.databases?.()) ?? [];
+    for (const db of databases) {
+      if (db.name) indexedDB.deleteDatabase(db.name);
+    }
+  } catch (err) {
+    console.error("Error clearing IndexedDB:", err);
+  }
 }

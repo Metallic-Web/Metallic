@@ -40,11 +40,16 @@ Run `pnpm dev` to run Metallic in development mode
 
 Run `pnpm build` to build Metallic to the `/build/` folder. If you are going to have an external wisp server and host Metallic statically use `pnpm run build-static` to bundle sw, controller, and Scramjet files.
 
+### Code quality
+
+Run `pnpm check` to type-check and lint the Svelte components, and `pnpm format` to format the code with Prettier.
+
 ### Service
 
 Run `pnpm start` to run Metallic on `localhost:8000`
 
 ## Adsterra
+
 Rename `.env.example` to `.env` and configure values
 
 ## Developers

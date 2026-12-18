@@ -8,9 +8,13 @@
 
 <Head title="Privacy Policy" />
 
-<div class="mt-12 p-4 flex flex-col gap-4 text-sm">
+<main
+  class="mx-auto mt-16 flex w-full max-w-3xl flex-col gap-4 px-4 text-sm leading-relaxed"
+>
   <div class="flex flex-col">
-    <p class="text-base">Privacy Policy</p>
+    <h1 class="text-2xl font-semibold tracking-tight text-foreground">
+      Privacy Policy
+    </h1>
     <p class="text-muted">
       Last updated on {updated.toLocaleDateString("en-US", {
         month: "long",
@@ -24,12 +28,12 @@
     information is handled when you use our website, <Obfuscate text="web proxy"
     ></Obfuscate>, and embedded <Obfuscate text="games"></Obfuscate> and applications.
   </p>
-  <p class="text-base">1. Local Device Storage</p>
+  <h2 class="mt-2 text-base font-medium">1. Local Device Storage</h2>
   <p>
     Metallic does not require user accounts and stores your personal preferences
     directly on your device using browser local storage:
   </p>
-  <ul class="list-disc pl-6 flex flex-col gap-2">
+  <ul class="flex list-disc flex-col gap-2 pl-6">
     <li>
       <p>Search History & Pinned Apps:</p>
       Your search history, custom pinned apps, and cached Base64 favicons are saved
@@ -42,12 +46,12 @@
       URLs remain strictly on your device.
     </li>
   </ul>
-  <p class="text-base">2. Network & Proxy Traffic</p>
+  <h2 class="mt-2 text-base font-medium">2. Network & Proxy Traffic</h2>
   <p>
     When you browse websites, fetch app icons, or request autocomplete
     suggestions through Metallic:
   </p>
-  <ul class="list-disc pl-6 flex flex-col gap-2">
+  <ul class="flex list-disc flex-col gap-2 pl-6">
     <li>
       <p>Wisp Transport:</p>
       Network requests made inside the browser frame are routed through your configured
@@ -60,7 +64,7 @@
       privacy practices.
     </li>
   </ul>
-  <p class="text-base">3. Third-Party Services</p>
+  <h2 class="mt-2 text-base font-medium">3. Third-Party Services</h2>
   <p>
     When you type queries or visit external websites through Metallic, those
     requests are sent to your selected search provider (such as Google,
@@ -68,23 +72,23 @@
     control the data collection or cookies used by third-party sites accessed
     within the browser frame.
   </p>
-  <p class="text-base">4. Data Security & Control</p>
+  <h2 class="mt-2 text-base font-medium">4. Data Security & Control</h2>
   <p>
     Because your history, settings, and service worker caches are stored locally
     in your browser, you retain full control over your data. Clearing your
     browser's site data or local storage will permanently remove all saved
     Metallic history, custom apps, and preferences from your device.
   </p>
-  <p class="text-base">5. Changes to This Policy</p>
+  <h2 class="mt-2 text-base font-medium">5. Changes to This Policy</h2>
   <p>
     We may update this Privacy Policy from time to time. Any changes will be
     reflected on this page with an updated revision date.
   </p>
-  <p class="text-base">6. Contact Us</p>
+  <h2 class="mt-2 text-base font-medium">6. Contact Us</h2>
   <p>
     If you have any questions or concerns about this Privacy Policy, please
-    contact us at <a class="hover:underline" href={"mailto:" + links.email}
-      >{links.email}</a
-    >.
+    contact us at <a class="hover:underline" href={"mailto:" + links.email}>
+      {links.email}
+    </a>.
   </p>
-</div>
+</main>

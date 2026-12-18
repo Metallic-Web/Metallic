@@ -1,64 +1,37 @@
 <script>
-  import { hiddenClass, randomLetter } from "#lib/utils";
+  import { hiddenClass, randomLetter } from "#lib/utils.js";
   import { twMerge } from "tailwind-merge";
 
   let { class: className, text, ...restProps } = $props();
 
+  const SHY = "\u00AD";
+  const ZWJ = "\u200D";
+
+  function disguise(char) {
+    if (Math.random() < 0.5) return char + SHY;
+    return Math.random() < 0.5 ? char + SHY + ZWJ : ZWJ + char + SHY;
+  }
+
   const words = $derived(
-    text.split(" ").map((word) => {
-      const letters = word.split("");
-      const newWord = [];
-
-      for (let index in letters) {
-        const letter = [];
-
-        letter.push({
-          hidden: true,
-          letter: randomLetter(hiddenClass) + "\u00AD",
-        });
-
-        if (!Math.round(Math.random())) {
-          if (!Math.round(Math.random())) {
-            letter.push({
-              hidden: false,
-              letter: letters[index] + "\u00AD" + "\u200D",
-            });
-          } else {
-            letter.push({
-              hidden: false,
-              letter: "\u200D" + letters[index] + "\u00AD",
-            });
-          }
-        } else {
-          letter.push({
-            hidden: false,
-            letter: letters[index] + "\u00AD",
-          });
-        }
-
-        newWord.push(letter);
-      }
-
-      return newWord;
-    }),
+    text.split(" ").map((word) =>
+      [...word].map((char) => ({
+        decoy: randomLetter(hiddenClass) + SHY,
+        visible: disguise(char),
+      })),
+    ),
   );
+
+  const cls = () => randomLetter(hiddenClass);
 </script>
 
-<span
-  class={twMerge(randomLetter(hiddenClass), "whitespace-nowrap", className)}
-  {...restProps}
->
+<span class={twMerge(cls(), "whitespace-nowrap", className)} {...restProps}>
   {#each words as word}
-    <span class={randomLetter(hiddenClass)}>
-      {#each word as letters}
-        <span class={randomLetter(hiddenClass)}>
-          {#each letters as letter}
-            {#if letter.hidden}
-              <span class={hiddenClass}>{letter.letter}</span>
-            {:else}
-              <span class={randomLetter(hiddenClass)}>{letter.letter}</span>
-            {/if}
-          {/each}
+    <span class={cls()}>
+      {#each word as letter}
+        <span class={cls()}>
+          <span class={hiddenClass}>{letter.decoy}</span><span class={cls()}>
+            {letter.visible}
+          </span>
         </span>
       {/each}
     </span>
