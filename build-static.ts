@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,4 +28,18 @@ await Promise.all(
   }),
 );
 
-console.log(`Copied ${Object.keys(files).length} proxy files to ${DIST}`);
+const require = createRequire(path.join(chemicalDir, "package.json"));
+const chobitsu = require.resolve("chobitsu");
+const chii = path.join(
+  path.dirname(require.resolve("chii/package.json")),
+  "public",
+  "front_end",
+);
+
+await fs.mkdir(path.join(DIST, "chobitsu"), { recursive: true });
+await fs.copyFile(chobitsu, path.join(DIST, "chobitsu", "chobitsu.js"));
+await fs.cp(chii, path.join(DIST, "chii"), { recursive: true });
+
+console.log(
+  `Copied ${Object.keys(files).length} proxy files and DevTools to ${DIST}`,
+);

@@ -63,9 +63,11 @@ declare module "chemicaljs/Frame" {
       onpointerdown?: (e: PointerEvent) => void;
       onkeydown?: (e: KeyboardEvent) => void;
       catchlinks?: () => URL;
+      devtools?: boolean;
+      devtoolsWidth?: number;
     },
     FrameApi,
-    "chemical" | "ready"
+    "chemical" | "ready" | "devtools" | "devtoolsWidth"
   >;
   export default Frame;
 }

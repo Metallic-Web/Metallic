@@ -16,6 +16,7 @@
   import Globe from "@lucide/svelte/icons/globe";
   import History from "@lucide/svelte/icons/history";
   import Maximize from "@lucide/svelte/icons/maximize";
+  import SquareTerminal from "@lucide/svelte/icons/square-terminal";
   import RotateCcwClock from "@lucide/svelte/icons/rotate-ccw-clock";
   import RotateCw from "@lucide/svelte/icons/rotate-cw";
   import Search from "@lucide/svelte/icons/search";
@@ -52,6 +53,7 @@
   let selectedIndex = $state(-1);
   let container = $state<HTMLDivElement>();
   let inputEl = $state<HTMLInputElement>();
+  let devtools = $state(false);
   const copied = new Flash();
 
   const recentHistory = $derived(storage.history.slice(0, 6));
@@ -89,6 +91,7 @@
   }
 
   function close() {
+    devtools = false;
     frame?.reset();
     open = false;
     url = "";
@@ -452,6 +455,16 @@
     </div>
 
     <button
+      aria-label="DevTools"
+      title="DevTools"
+      aria-pressed={devtools}
+      class="icon-btn aria-pressed:bg-secondary"
+      onclick={() => (devtools = !devtools)}
+    >
+      <SquareTerminal size={16} />
+    </button>
+
+    <button
       aria-label="Fullscreen"
       class="icon-btn"
       onclick={() => frame?.fullscreen()}
@@ -482,6 +495,7 @@
       new URL(location.pathname + location.search, location.origin)}
     class="w-full flex-1 border-none"
     bind:this={frame}
+    bind:devtools
     bind:ready
     bind:chemical
   ></Frame>
